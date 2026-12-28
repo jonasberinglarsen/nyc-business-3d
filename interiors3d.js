@@ -1526,12 +1526,13 @@ function buildLemonadeStand() {
   const streamMat = new T.MeshStandardMaterial({ color: '#ffe14d', roughness: 0.3, emissive: '#ffcf40', emissiveIntensity: 0.25 });
   const stream = cyl(0.014, 0.011, 1, streamMat, 0, 0, 0, 8, false); stream.visible = false; g.add(stream);
 
-  // ===== GLASBAKKE (4 pladser) ved siden af blenderen =====
-  const trayGrp = new T.Group(); trayGrp.position.set(-0.42, top, 10.66); g.add(trayGrp);
-  trayGrp.add(box(0.72, 0.024, 0.26, wood, 0, 0.012, 0, true, true));
-  trayGrp.add(box(0.72, 0.035, 0.02, woodD, 0, 0.03, -0.12)); trayGrp.add(box(0.72, 0.035, 0.02, woodD, 0, 0.03, 0.12));
-  for (const tx of [-0.36, 0.36]) trayGrp.add(box(0.02, 0.035, 0.26, woodD, tx, 0.03, 0));
-  const traySpots = [0, 1, 2, 3].map((i) => { const lx = -0.24 + i * 0.16; trayGrp.add(cyl(0.052, 0.052, 0.008, M('#e8d7a8', { roughness: 0.9 }), lx, 0.028, 0, 16, false)); return { x: SX - 0.42 + lx, y: groundY + top + 0.032, z: 10.66 }; });
+  // ===== GLASBAKKE (8 pladser: 2 rækker × 4) ved siden af blenderen =====
+  const trayGrp = new T.Group(); trayGrp.position.set(-0.42, top, 10.68); g.add(trayGrp);
+  trayGrp.add(box(0.74, 0.024, 0.40, wood, 0, 0.012, 0, true, true));
+  trayGrp.add(box(0.74, 0.035, 0.02, woodD, 0, 0.03, -0.19)); trayGrp.add(box(0.74, 0.035, 0.02, woodD, 0, 0.03, 0.19));
+  for (const tx of [-0.36, 0.36]) trayGrp.add(box(0.02, 0.035, 0.40, woodD, tx, 0.03, 0));
+  const traySpots = [];
+  for (const tz of [-0.095, 0.095]) for (let c = 0; c < 4; c++) { const lx = -0.24 + c * 0.16; trayGrp.add(cyl(0.052, 0.052, 0.008, M('#e8d7a8', { roughness: 0.9 }), lx, 0.028, tz, 16, false)); traySpots.push({ x: SX - 0.42 + lx, y: groundY + top + 0.032, z: 10.68 + tz }); }
 
   // ===== TRE FASTE KASSEPLADSER PÅ DISKEN (til kasser, der arbejdes ved) =====
   const prepSlots = [0.24, 0.64, 1.04].map((lx) => ({ x: SX + lx, y: groundY + top + 0.012, z: 10.70 }));

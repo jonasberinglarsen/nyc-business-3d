@@ -1678,7 +1678,8 @@ W3D.kit = null;
 W3D.resetKit = function () {
   const K = W3D.kit;
   if (K && K.grp && K.grp.parent) scene.remove(K.grp);
-  W3D.kit = { grp: null, view: null, shelfSig: '', shelf: [], crates: new Map(), tray: [null, null, null, null], held: null, heldSig: '', blendT: 0, prevBlend: 'idle', pourT: 0, pourIdx: -1, lidT: 0, blenderSig: '', traySeen: [null, null, null, null] };
+  const tn = (W3D.stand && W3D.stand.traySpots) ? W3D.stand.traySpots.length : 8;
+  W3D.kit = { grp: null, view: null, shelfSig: '', shelf: [], crates: new Map(), tray: Array.from({ length: tn }, () => null), held: null, heldSig: '', blendT: 0, prevBlend: 'idle', pourT: 0, pourIdx: -1, lidT: 0, blenderSig: '' };
 };
 W3D.kitLidPop = function () { if (W3D.kit) W3D.kit.lidT = 0.6; };
 
@@ -1712,7 +1713,7 @@ W3D.refreshKit = function () {
   }
   for (const [id, e] of Array.from(K.crates)) { if (!ids.has(id)) { K.grp.remove(e.group); K.crates.delete(id); } }
   // ---- glas på bakken ----
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < st.traySpots.length; i++) {
     const sp = st.traySpots[i]; let t = K.tray[i];
     if (!t) { t = makeKitGlass(); t.group.position.set(sp.x, sp.y, sp.z); K.grp.add(t.group); K.tray[i] = t; }
     styleKitGlass(t, v.tray[i]);
@@ -1727,7 +1728,7 @@ W3D.refreshKit = function () {
   }
   // ---- blender-ingredienser ----
   const b = v.blender || { state: 'idle', items: {} };
-  const bsig = b.state + '|' + Object.keys(b.items || {}).sort().map((k) => k + ':' + Math.round(b.items[k] || 0)).join(',');
+  const bsig = b.state + '|' + (b.portions || 0) + '|' + Object.keys(b.items || {}).sort().map((k) => k + ':' + Math.round(b.items[k] || 0)).join(',');
   if (bsig !== K.blenderSig) { K.blenderSig = bsig; rebuildBlenderPieces(b); }
   if (b.state === 'blending') { if (K.prevBlend !== 'blending') K.blendT = 0; } else { K.blendT = 0; }
   K.prevBlend = b.state;
@@ -1743,7 +1744,7 @@ W3D.updateKit = function (dt, t) {
     const hasC = (it.i0 || 0) > 0, hasW = (it.i1 || 0) > 0;
     const bonusList = []; for (const id of ['i3', 'i4', 'i5', 'i6', 'i7', 'i8']) if ((it[id] || 0) > 0) bonusList.push(id);
     const mixed = b.state === 'ready' || b.state === 'blending';
-    let h = 0; if (mixed || (hasC && hasW)) h = 0.19; else if (hasW) h = 0.14; else if (hasC) h = 0.045;
+    let h = 0; if (b.state === 'blending' || (b.state === 'idle' && hasC && hasW)) h = 0.19; else if (b.state === 'ready') h = 0.03 + 0.15 * (Math.max(1, Math.min(5, b.portions == null ? 5 : b.portions)) / 5); else if (hasW) h = 0.14; else if (hasC) h = 0.045;
     if (hasW && !hasC && !mixed) bl.liquidMat.color.set('#cfeeff'); else bl.liquidMat.color.set(kitLemonColor(bonusList));
     bl.liquid.visible = h > 0.01; if (h > 0.01) { bl.liquid.scale.y = h; bl.liquid.position.y = 0.035 + h / 2; }
     bl.pieces.visible = (b.state === 'idle' || b.state === 'blending') && bl.pieces.children.length > 0;
@@ -1757,7 +1758,7 @@ W3D.updateKit = function (dt, t) {
     } else if (v.pour) {
       K.pourT += dt; const p = Math.min(1, K.pourT / KIT_POUR_SECONDS); const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
       const tilt = -e * KIT_POUR_TILT; bl.jug.rotation.z = tilt; bl.blade.rotation.y = 0;
-      const gi = Math.min(3, Math.max(0, v.pour.idx | 0)); const sp = st.traySpots[gi];
+      const gi = Math.min(st.traySpots.length - 1, Math.max(0, v.pour.idx | 0)); const sp = st.traySpots[gi];
       const lx = sp.x - st.x, lz = sp.z;
       const lip = { x: bl.localX + 0.09 + Math.sin(-tilt) * 0.29, y: 1.0 + 0.325 + Math.cos(tilt) * 0.29, z: bl.localZ };
       const tgt = { x: lx, y: 1.0 + 0.02 + 0.125, z: lz };
@@ -1820,8 +1821,11 @@ W3D.kitPick = function (cam, yaw, pitch) {
   }
   const cands = [];
   cands.push({ t: 'blender', x: st.blender.x, y: st.blender.y + 0.42, z: st.blender.z });
-  if (!held) for (let i = 0; i < 4; i++) { const g = v.tray[i]; if (g) { const sp = st.traySpots[i]; cands.push({ t: 'trayGlass', idx: i, x: sp.x, y: sp.y + 0.08, z: sp.z }); } }
-  if (held && held.kind === 'item' && held.itemId === 'i2') { const sp = st.traySpots[1]; cands.push({ t: 'trayPut', x: (st.traySpots[1].x + st.traySpots[2].x) / 2, y: sp.y + 0.06, z: sp.z }); }
+  if (!held) for (let i = 0; i < v.tray.length; i++) { const g = v.tray[i]; if (g) { const sp = st.traySpots[i]; if (sp) cands.push({ t: 'trayGlass', idx: i, x: sp.x, y: sp.y + 0.08, z: sp.z }); } }
+  if (held && held.kind === 'item' && held.itemId === 'i2') {
+    const tp = st.traySpots; let mx = 0, my = 0, mz = 0; for (const s of tp) { mx += s.x; my += s.y; mz += s.z; }
+    cands.push({ t: 'trayPut', x: mx / tp.length, y: my / tp.length + 0.06, z: mz / tp.length });
+  }
   for (const c of v.crates) { if (c.carried || !c.placed) continue; cands.push({ t: 'crate', id: c.id, x: c.x, y: c.y + 0.16, z: c.z }); }
   v.shelf.forEach((c, i) => { const sl = st.shelfSlots[i]; if (sl) cands.push({ t: 'shelfCrate', itemId: c.itemId, units: c.units, slot: i, x: sl.x, y: sl.y + 0.12, z: sl.z }); });
   let best = null, bs = 0.9;

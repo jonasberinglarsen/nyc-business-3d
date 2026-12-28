@@ -10,7 +10,8 @@
   const START_MINUTES = 8 * 60;          // Dag 1 kl. 08:00
   const START_BANK = 25;
   const OFFLINE_CAP_HOURS = 72;
-  const EMPLOYEE_UNLOCK_BIZ = 'carwash'; // Medarbejdersystemet låses op ved køb af Bilvask
+  const EMPLOYEE_UNLOCK_BIZ = 'carwash'; // (fallback) Medarbejdersystemet låses nu op, når du har fået $1.000 – eller ved køb af Bilvask
+  const EMPLOYEE_UNLOCK_MONEY = 1000;    // medarbejdersystemet låses op, når du har fået $1.000
   const MANUAL_DIVISOR = 2.0;            // manuelt arbejde giver 30 spilminutters omsætning pr. aktion
   const PASSIVE_MANUAL_FACTOR = 0.15;    // lille passiv drift for egne, ubemandede forretninger
   const STOCK_DELIVERY_MINUTES = 45;     // leveringstid i spilminutter
@@ -32,7 +33,7 @@
     {
       id: 'lemonade', name: 'Lemonadebod', short: 'Lemonadebod', icon: '🍋', color: '#ffd23f',
       tag: 'Dit gadehjørne · South Side', price: 0, manualName: 'Sælg lemonade', manualIcon: '🍋',
-      desc: 'En lille solgul lemonadebod på fortovet. Du står selv bag disken, til medarbejdersystemet låses op ved Bilvask.',
+      desc: 'En lille solgul lemonadebod på fortovet. Lav selv lemonade bag boden (kasser, blender og glas), indtil medarbejdersystemet låses op, når du har fået $1.000.',
       revenue: 30, expenses: 5, varRate: 0.04,
       demand: dmap({ 8: 0.7, 9: 0.8, 10: 0.9, 11: 1.1, 12: 1.3, 13: 1.4, 14: 1.5, 15: 1.5, 16: 1.4, 17: 1.2, 18: 1.0, 19: 0.7 }),
       roles: [
@@ -350,7 +351,7 @@
   // Objectives / milepæle
   const MILESTONES = [
     { id: 'm1', icon: '🍋', title: 'Første salg', desc: 'Sælg din første lemonade bag boden.', goal: { type: 'manualClicks', n: 1 } },
-    { id: 'm2', icon: '🚗', title: 'Første opkøb', desc: 'Køb Bilvask – og lås medarbejdersystemet op!', goal: { type: 'ownedBiz', biz: 'carwash' } },
+    { id: 'm2', icon: '🚗', title: 'Første opkøb', desc: 'Køb Bilvask – bilerne vasker sig selv, mens du tjener penge.', goal: { type: 'ownedBiz', biz: 'carwash' } },
     { id: 'm3', icon: '🍕', title: 'Pizzakongen', desc: 'Køb Pizzeria.', goal: { type: 'ownedBiz', biz: 'pizza' } },
     { id: 'm4', icon: '🛒', title: 'Supermarkedet', desc: 'Køb Lille supermarked.', goal: { type: 'ownedBiz', biz: 'grocery' } },
     { id: 'm5', icon: '⛽', title: 'Benzinstationen', desc: 'Køb Benzinstation.', goal: { type: 'ownedBiz', biz: 'gas' } },
@@ -454,7 +455,7 @@
   const DATA3D = {
     SECONDS_PER_GAME_HOUR, START_MINUTES, START_BANK, OFFLINE_CAP_HOURS, EMPLOYEE_UNLOCK_BIZ,
     MANUAL_DIVISOR, PASSIVE_MANUAL_FACTOR, STOCK_DELIVERY_MINUTES, STOCK_UPGRADE_MAX,
-    SLOT_BASE_PRICE, EMPLOYEE_PROFIT_SHARE, LEMON_CRATE_UNITS,
+    SLOT_BASE_PRICE, EMPLOYEE_PROFIT_SHARE, LEMON_CRATE_UNITS, EMPLOYEE_UNLOCK_MONEY,
     businesses, byId, MILESTONES,
     makeLedger, totalStaff, capacityOf, isOpenAt, hoursText, nextOpenHours, computeHour, computeAvg, manualValue, niceRound,
     openRange, shiftRange, stockCapacity, stockUpgradeCost, stockDefaults, stockCogsBase
