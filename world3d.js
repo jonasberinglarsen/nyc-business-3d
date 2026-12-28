@@ -835,14 +835,30 @@ W3D.updateLemonade = function (dt, t, ctx) {
     if (makerHired) { const p = makePerson({ shirt: '#fff3d6', pants: '#3b4252', hat: 'cap', accent: '#ffd23f', hatColor: '#ffd23f', scale: 1.0 }); p.group.position.set(st.makerPoints[0].x, GROUND, st.makerPoints[0].z); scene.add(p.group); L.maker = { p, seg: 1, wait: 0 }; L.makerName = pickName(); }
     else { if (L.maker) scene.remove(L.maker.p.group); L.maker = null; }
   }
-  if (L.seller) { L.seller.group.position.set(st.sellerSpot.x, GROUND, st.sellerSpot.z); L.seller.group.rotation.y = Math.PI; posePerson(L.seller, dt, 0, open ? 'counter' : 'stand', t); }
+  if (L.seller) {
+    L.sellerServeT = Math.max(0, (L.sellerServeT || 0) - dt); // kort "rækker glasset videre"-bevægelse, når sælgeren har solgt
+    L.seller.group.position.set(st.sellerSpot.x, GROUND, st.sellerSpot.z); L.seller.group.rotation.y = Math.PI;
+    posePerson(L.seller, dt, 0, open ? (L.sellerServeT > 0 ? 'lift' : 'counter') : 'stand', t);
+  }
   if (L.maker) {
-    const mk = L.maker; const tgt = st.makerPoints[mk.seg];
-    const dx = tgt.x - mk.p.group.position.x, dz = tgt.z - mk.p.group.position.z; const d = Math.hypot(dx, dz);
-    let sp = 0;
+    // Produktionsmedarbejderen står bag disken ved den blender, der er i brug (blender/blænding/hæld op) og arbejder
+    const mk = L.maker; const gp = mk.p.group;
+    const vbl = (W3D.kit && W3D.kit.view && W3D.kit.view.blenders) || [];
+    let act = -1;
+    for (let i = 0; i < vbl.length; i++) { const vb = vbl[i]; if (vb.state === 'blending' || vb.pour) { act = i; break; } }
+    if (act < 0) for (let i = 0; i < vbl.length; i++) { if (vbl[i].state === 'ready') { act = i; break; } }
+    if (act < 0) act = 0;
+    const blm = st.blenders && st.blenders[Math.min(act, st.blenders.length - 1)];
+    const tx = blm ? blm.x : (st.makerPoints ? st.makerPoints[0].x : st.x - 1);
+    const tz = 11.46; // lige bag disken ud for blenderen
+    const dx = tx - gp.position.x, dz = tz - gp.position.z; const d = Math.hypot(dx, dz);
     if (open) {
-      if (d > 0.12) { sp = 0.85; mk.p.group.position.x += (dx / d) * sp * dt; mk.p.group.position.z += (dz / d) * sp * dt; mk.p.group.rotation.y = Math.atan2(dx, dz); posePerson(mk.p, dt, sp, 'carry', t); }
-      else { mk.wait -= dt; mk.p.group.rotation.y = tgt.rot * DEG; posePerson(mk.p, dt, 0, mk.wait < 0.7 ? 'lift' : 'carry', t); if (mk.wait <= 0) { mk.seg = (mk.seg + 1) % st.makerPoints.length; mk.wait = 2.2; } }
+      if (d > 0.12) { const sp = 1.3; gp.position.x += (dx / d) * sp * dt; gp.position.z += (dz / d) * sp * dt; gp.position.y = groundHeightAt(gp.position.x, gp.position.z); gp.rotation.y = Math.atan2(dx, dz); posePerson(mk.p, dt, sp, 'carry', t); }
+      else {
+        gp.rotation.y = Math.PI; // vendt mod disken/blenderen
+        const vb = act >= 0 ? vbl[act] : null; const working = !!(vb && (vb.state === 'blending' || vb.pour || vb.state === 'ready'));
+        posePerson(mk.p, dt, 0, working ? 'carry' : 'stand', t);
+      }
     } else posePerson(mk.p, dt, 0, 'stand', t);
   }
   // spawn customers when open
@@ -867,7 +883,7 @@ W3D.updateLemonade = function (dt, t, ctx) {
       const dx = slot.x - c.x, dz = slot.z - c.z, d = Math.hypot(dx, dz);
       if (d > 0.08) { const sp = 1.0; c.x += (dx / d) * sp * dt; c.z += (dz / d) * sp * dt; posePerson(c.p, dt, sp, 'stand', t); }
       else { posePerson(c.p, dt, 0, c.idx === 0 ? 'counter' : 'stand', t); c.p.group.rotation.y = 0; }
-      if (c.idx === 0) { c.wait += dt; if (c.wait > 20 && !sellerHired) { c.state = 'leave-angry'; c.side = Math.random() < 0.5 ? 1 : -1; } }
+      if (c.idx === 0) { c.wait += dt; if (c.wait > (sellerHired ? 34 : 20)) { c.state = 'leave-angry'; c.side = Math.random() < 0.5 ? 1 : -1; } }
       pos.set(c.x, groundHeightAt(c.x, c.z), c.z);
     } else if (c.state === 'leave-served' || c.state === 'leave-angry') {
       c.p.group.rotation.y = c.side > 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -880,14 +896,7 @@ W3D.updateLemonade = function (dt, t, ctx) {
   // reindex queue after removals
   let qi = 0;
   for (const c of L.customers) if (c.state === 'queue') c.idx = qi++;
-  // auto seller serves front queue
-  if (sellerHired && open) {
-    L.autoTimer -= dt;
-    if (L.autoTimer <= 0) {
-      const front = L.customers.find((q) => q.state === 'queue' && q.idx === 0);
-      if (front) { W3D.serveLemonadeCustomer(); L.autoTimer = 1.8; if (W3D.hooks.onAutoLemonadeServe) W3D.hooks.onAutoLemonadeServe(); }
-    }
-  }
+  // (Salgsmedarbejderen betjener ikke længere kunderne gratis: game3d.js sælger kun et færdigt glas fra bakken til kunden, når der er et – og fører pengene ind.)
   // bulbs glow at night
   const glow = 0.35 + W3D.env.night * 0.65;
   st.bulbs.forEach((b, i) => { b.material.color.setRGB(glow, glow * 0.92, glow * 0.68); });

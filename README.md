@@ -95,9 +95,12 @@ Spillet gemmer automatisk i browserens `localStorage` (nøgle `nyc-biz-3d-v1`) �
   - I det minut giver glas, der indeholder **begge specialvarer** (sammen med 1 citron + 1 vand – gerne flere bonusvarer), **2× prisen** (hele beløbet: grundpris + bonus; fx +$19,60 → +$39,20). Andre glas giver normal pris.
   - Kombinationen skifter hver gang (15 mulige par af de 6 bonusvarer). Uden for specialminuttet er der normal pris.
   - **HUD-pillen** viser nedtælling: `⚡ Specialminut om 07:12` → 30 sek. før `⚡ Om 0:27: 🍋 Lime + 🫚 Ingefær · 2× pris` → under minuttet `⚡ 2× pris nu · 0:42` (pulserer). **Telefonen** (📦 Lager → Lemonadebod) viser status + kombination, og de to specialvarer får et **⚡ SPECIAL 2×**-mærke i bonus-sektionen. **Blender-prompten** viser `Blend lemonade · ⚡ SPECIAL 2× pris`, når kanden indeholder den aktive kombination.
-- **Ansatte og automatisk indtjening** (Salgsmedarbejder/Produktionsmedarbejder og passiv drift) kører uændret ved siden af – det fysiske håndværk er din egen måde at tjene de manuelle lemonadepenge på.
+- **Ansatte i boden arbejder fysisk (Telefonen → 👥 Personale):**
+  - **Salgsmedarbejderen** (plads 1, $500) stiller sig ved disken og sælger de **færdige glas** fra bakken til kunderne, efterhånden som de kommer – samme pris, som når du selv sælger med **E** (inkl. bonus fra bonusvarer og ⚡ 2× i specialminuttet). Pengene føres ind med det samme, og der popper “+$… · solgt af sælger” op. Uden færdige glas venter kunden (i op til ca. 34 sek.). Din permanente **+2 %-salgsbonus** gives kun for dine **egne** salg.
+  - **Produktionsmedarbejderen** (plads 2, $1.000) passer blenderne: sætter tomme glas klar på bakken (hvis der er ledige pladser og glas på lager), lægger **1 citron + 1 vand** i en ledig blender, blender og hælder de 4 portioner op i glassene. Du kan blande din egen lemonade (fx med bonusvarer) i den anden blender imens.
+  - **Lemonadeboden har ingen abstrakt timeindtjening mere:** der kommer kun penge ind, når et glas faktisk bliver solgt, og råvarerne bruges kun, når der faktisk blandes (1 citron + 1 vand + 1 glas pr. solgt glas). Mangler medarbejderne citroner, vand eller glas, siger de til med en toast, så du kan bestille mere i telefonen.
 - **🍋 Salgsbonus:** Hvert lemonade, du **selv sælger**, øger **al din indkomst permanent med +2 %** (lægges sammen: 50 salg = +100 % = 2×). Gælder salg, automatisk omsætning, bonusvarer og manuelt arbejde.
-- **Ansatte:** Når en virksomhed har ansatte, producerer den automatisk i åbningstiden (kapacitet efter bemanding). Uden ansatte er der en lille passiv drift (15 %).
+- **Ansatte:** I de øvrige virksomheder (Bilvask, Pizzeria, Bank …) producerer ansatte automatisk i åbningstiden (kapacitet efter bemanding), og uden ansatte er der en lille passiv drift (15 %). **Lemonadeboden er undtaget:** der kommer kun penge ind fra glas, som faktisk bliver lavet og solgt – af dig eller af dine ansatte i boden.
 - **Tid:** 1 spildag = 20 min, 1 spiltime = 50 sek. Ved hver timeafregning føres omsætning − vareforbrug − faste udgifter på kontoen.
 - **Offline-fremgang:** Er du væk, kører byen videre i op til **72 spiltimer** (inkl. vareforbrug, faste udgifter, løn ved midnat og leverancer).
 - **🌙 Valgfri "Gem spillet & skip natten":** Fra kl. 20:00 til 06:59 vises en knap nederst på skærmen (genvej **N**). Den gemmer spillet og regner natten igennem til næste morgen kl. 08:00 – inkl. lønudbetaling ved midnat.
@@ -125,7 +128,7 @@ Hver virksomhed har en **fast, nummereret række pladser**:
 
 - **Bemanding (kapacitet):** Hver rolle har en vægt og et behov. Kapaciteten er summen af rollens vægt × min(sum af effektivitet / behov, 2). Flere og bedre medarbejdere øger omsætningen.
 - **Bilvask:** Flere bilvaskere gør hver bil færdig hurtigere, og mere bemanding giver flere biler i timen.
-- **Lemonadebod:** En Salgsmedarbejder betjener køen automatisk, og en Produktionsmedarbejder laver lemonade bag boden.
+- **Lemonadebod:** Salgsmedarbejderen sælger færdige glas fra bakken til kunderne, og Produktionsmedarbejderen blender og hælder nye glas op (se afsnittet om lemonadeboden).
 - **3D:** Når virksomheden er ejet, medarbejdersystemet låst op og åbent, kan du møde dine navngivne medarbejdere fysisk i bygningen – de går rundt og arbejder/sidder/rydder op efter deres rolle.
 
 ---

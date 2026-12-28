@@ -32,7 +32,8 @@ const GAME = {
   state: freshState(), started: false, phoneOpen: false, modalOpen: false, startedOnce: false,
   app: 'biz', selected: null, savedAtBoot: false, awayInfo: null, forcePlay: false, lastHour: null, hourLedger: null, rainAllowed: true,
   empSeq: 1, orderSeq: 1, staffBiz: null, stockBiz: null, stockTab: 'supplies', stockStatus: {}, lastStockAlertAt: 0, simQuiet: false, stockVisAt: 0,
-  specialKey: null, specialPreviewKey: null, specialActive: undefined, specialBannerAt: 0
+  specialKey: null, specialPreviewKey: null, specialActive: undefined, specialBannerAt: 0,
+  staffAI: { maker: { cd: 0, hintCd: 0 }, seller: { cd: 0 } }
 };
 let keys = {}, vel = { x: 0, z: 0 }, onGround = true, vy = 0, locked = false, currentInteract = null, currentTalk = null, currentKit = null, textTimer = 0;
 let lastStep = 0, workCd = {}, lastHornSnd = 0, ambientT = 0, startCamT = 0;
@@ -496,6 +497,11 @@ function carwashExpected(hour, limitByStock, m) {
 function ratesFor(id, hour) {
   const S = GAME.state; const def = DATA3D.byId[id]; if (!S.owned[id]) return null;
   const open = DATA3D.isOpenAt(def, hour); const d = def.dNorm[hour]; const cap = capacityOf(id); const nEmp = filledCount(id);
+  // Lemonadeboden er fysisk: pengene kommer kun fra glas, der faktisk bliver solgt (af dig eller Salgsmedarbejderen),
+  // og råvarerne bruges kun, når der faktisk blandes. Ingen abstrakt omsætning/timeindtjening eller skjult vareforbrug.
+  if (def.id === 'lemonade') {
+    return { open, d, cap, rev: 0, baseRev: 0, bonusRev: 0, trickle: 0, bonus: incomeBonus(), supply: 1, flow: 0, wages: 0, cogs: 0, variable: 0, fixed: def.fixed, expenses: def.fixed, net: -def.fixed, autoRev: 0, physical: true };
+  }
   if (def.perCar) {
     const canDo = carwashCanWash(); const e = (open && canDo) ? carwashExpected(hour, false, 1) : { cars: 0, rev: 0, baseRev: 0, bonusRev: 0, cogs: 0 };
     const wages = Math.round(nEmp * DATA3D.EMPLOYEE_PROFIT_SHARE * e.rev * 100) / 100;
@@ -1173,7 +1179,7 @@ function kitAct(t) {
       if (held) { sfx.deny(); return; }
       if (!b.pour) {
         const idx = kitFirstEmptyGlass(kit); if (idx < 0) { sfx.deny(); return; }
-        b.pour = { idx }; sfx.pour(1.1); kitChanged(false); save();
+        b.pour = { idx }; b.byStaff = false; sfx.pour(1.1); kitChanged(false); save();
       } else sfx.deny();
       return;
     }
@@ -1183,18 +1189,8 @@ function kitAct(t) {
       it[id] = 1; kit.held = null; sfx.pop(); if (typeof W3D !== 'undefined' && W3D.kitLidPop) W3D.kitLidPop(bi); kitChanged(true); return;
     }
     if (held) { sfx.deny(); return; }
-    if ((it.i0 || 0) < 1 || (it.i1 || 0) < 1) { sfx.deny(); return; }
-    // Blend: forbrug 1 citron + 1 vand + de bonusvarer, der er kommet i (trækkes fra lageret).
-    // Én omgang giver KIT_PORTIONS glas lemonade. Råvarerne bogføres som vareforbrug nu; glasset først når det sælges.
-    const st = stockOf('lemonade'); let cogs = 0;
-    for (const id in it) { const n = Math.min(2, Math.round(it[id] || 0)); if (n > 0) { st.items[id] = Math.max(0, (st.items[id] || 0) - n); const li = lemonItem(id); if (li) cogs += n * li.cost; } }
-    cogs = Math.round(cogs * 100) / 100;
-    if (cogs > 0) {
-      const S = GAME.state; S.stats.cogsTotal = (S.stats.cogsTotal || 0) + cogs;
-      const hl = GAME.hourLedger.lemonade || (GAME.hourLedger.lemonade = { rev: 0, exp: 0, net: 0, openHours: 0, cogs: 0, wages: 0, purchases: 0 });
-      hl.cogs = (hl.cogs || 0) + cogs; hl.exp += cogs; hl.net -= cogs;
-    }
-    b.portions = KIT_PORTIONS; b.state = 'blending'; sfx.blender(KIT_BLEND_MS); kitChanged(true); save(); return;
+    if (!kitStartBlend(bi, false)) sfx.deny();
+    return;
   }
   if (t.t === 'trayPut') {
     if (!held || held.kind !== 'item' || held.itemId !== 'i2') return;
@@ -1214,20 +1210,35 @@ function kitActRight(t) {
   const mine = kitShelfCrates().filter((c) => c.itemId === t.itemId); if (!mine.length) { sfx.deny(); return; }
   kit.openShelf[t.itemId] = true; sfx.pop(); kitChanged(true);
 }
+// Start en blanding i blender bi (bruges både af spilleren og Produktionsmedarbejderen):
+// forbruger 1 citron + 1 vand + evt. bonusvarer fra lageret, bogfører råvarerne som vareforbrug og sætter KIT_PORTIONS portioner i gang.
+function kitStartBlend(bi, byStaff) {
+  const kit = kitState(); const b = kit.blenders[bi | 0]; if (!b || b.state !== 'idle') return false; const it = b.items;
+  if ((it.i0 || 0) < 1 || (it.i1 || 0) < 1) return false;
+  const st = stockOf('lemonade'); let cogs = 0;
+  for (const id in it) { const n = Math.min(2, Math.round(it[id] || 0)); if (n > 0) { st.items[id] = Math.max(0, (st.items[id] || 0) - n); const li = lemonItem(id); if (li) cogs += n * li.cost; } }
+  cogs = Math.round(cogs * 100) / 100;
+  if (cogs > 0) {
+    const S = GAME.state; S.stats.cogsTotal = (S.stats.cogsTotal || 0) + cogs;
+    const hl = GAME.hourLedger.lemonade || (GAME.hourLedger.lemonade = { rev: 0, exp: 0, net: 0, openHours: 0, cogs: 0, wages: 0, purchases: 0 });
+    hl.cogs = (hl.cogs || 0) + cogs; hl.exp += cogs; hl.net -= cogs;
+  }
+  b.byStaff = !!byStaff; b.portions = KIT_PORTIONS; b.state = 'blending'; sfx.blender(KIT_BLEND_MS); kitChanged(true); save(); return true;
+}
 function kitBlendDone(bi) {
   const kit = kitState(); const b = kit.blenders[bi | 0]; if (!b || b.state !== 'blending') return;
   b.state = 'ready';
-  sfx.ding(); floatText('🍋 Lemonade klar i ' + kitBlLabel(bi) + ' – hæld op i et glas', 'green', 0);
+  if (!b.byStaff) { sfx.ding(); floatText('🍋 Lemonade klar i ' + kitBlLabel(bi) + ' – hæld op i et glas', 'green', 0); }
   kitChanged(true);
 }
 function kitPourDone(bi) {
   const kit = kitState(); const b = kit.blenders[bi | 0]; if (!b || !b.pour || b.state !== 'ready') { if (b) b.pour = null; kitChanged(false); return; }
-  const idx = b.pour.idx;
+  const idx = b.pour.idx; const byStaff = !!b.byStaff;
   if (kit.tray[idx] && !kit.tray[idx].full) kit.tray[idx] = { full: true, bonuses: kitBlenderBonuses(b) };
   b.portions = Math.max(0, (b.portions || 0) - 1);
-  if (b.portions < 1) { b.state = 'idle'; b.items = {}; b.portions = 0; }
+  if (b.portions < 1) { b.state = 'idle'; b.items = {}; b.portions = 0; b.byStaff = false; }
   b.pour = null;
-  sfx.clink(); floatText('🥤 Glas fyldt med lemonade' + (b.state === 'ready' ? ' · ' + b.portions + ' portioner tilbage' : ''), 'blue', 0);
+  if (!byStaff) { sfx.clink(); floatText('🥤 Glas fyldt med lemonade' + (b.state === 'ready' ? ' · ' + b.portions + ' portioner tilbage' : ''), 'blue', 0); }
   kitChanged(true);
 }
 /* ---- Køb flere glaspladser (+1 for $50) og en ekstra blender ($500) ---- */
@@ -1286,9 +1297,9 @@ function lemonSpecialPhoneText() {
   if (sp.nextKey && sp.nextStartMs > 0) return `⚡ Næste specialminut om <b>${fmtCount(sp.nextStartMs)}</b> (varer 1 minut): så giver én kombination af to bonusvarer <b>2× pris</b> pr. glas. Kombinationen afsløres 30 sek. før – og specialminutter starter ikke om natten eller tæt på lukketid.`;
   return '⚡ Specialminutter starter ikke om natten eller tæt på lukketid – kig igen senere.';
 }
-// Sælg et færdigt glas (lavet fysisk i blenderen og hældt op på bakken) til kunden ved disken
+// Sælg et færdigt glas (lavet fysisk i blenderen og hældt op på bakken) til kunden ved disken – spilleren (E)
 function sellCraftedLemonade() {
-  const S = GAME.state; const def = DATA3D.byId.lemonade; const now = performance.now(); const kit = kitState();
+  const S = GAME.state; const def = DATA3D.byId.lemonade; const now = performance.now();
   if (!S.owned.lemonade || !DATA3D.isOpenAt(def, dayInfo(S.totalMinutes).hour)) {
     if (now - (workCd.lemonade || 0) > 900) { workCd.lemonade = now; sfx.deny(); toast(`<div class="toast-ico">🌙</div><div><b>Lemonadeboden har lukket</b><span>Åbningstid: ${DATA3D.hoursText(def)}</span></div>`, 'red'); }
     return;
@@ -1301,8 +1312,13 @@ function sellCraftedLemonade() {
   if (!lemonadeFrontCustomer()) { if (now - (workCd.lemonade || 0) > 900) { workCd.lemonade = now; sfx.deny(); } return; }
   if (now - (workCd.lemonade || 0) < 420) return;
   workCd.lemonade = now;
-  const glass = kit.tray[gi]; kit.tray[gi] = null;
-  W3D.serveLemonadeCustomer();
+  completeLemonadeSale(gi, false);
+}
+// Gennemfør salget af glas nr. gi: kunden får glasset, pengene føres ind (byStaff = Salgsmedarbejderen solgte det)
+function completeLemonadeSale(gi, byStaff) {
+  const S = GAME.state; const kit = kitState(); const glass = kit.tray[gi]; if (!glass || !glass.full) return 0;
+  kit.tray[gi] = null;
+  if (typeof W3D !== 'undefined' && W3D.serveLemonadeCustomer) W3D.serveLemonadeCustomer();
   // Pris: normal manuel lemonadepris + bonus fra de bonusvarer, der blev blendet i kanden (gælder alle glas fra omgangen)
   // Råvarerne (citron, vand, bonusser) er allerede bogført som vareforbrug ved blend; her bogføres kun glasset.
   let bonusEarn = 0;
@@ -1312,25 +1328,84 @@ function sellCraftedLemonade() {
   // ⚡ Specialminut: glas med specialkombinationen giver 2× prisen (hele beløbet: grundpris + bonus)
   const spNow = lemonSpecialState(); const doubled = glassHasSpecial(glass.bonuses, spNow);
   const totalRev = doubled ? Math.round((val + bonusEarn) * 2 * 100) / 100 : val + bonusEarn;
-  S.bank += totalRev - cogsCost; S.totalEarned += totalRev; S.manualClicks++;
+  S.bank += totalRev - cogsCost; S.totalEarned += totalRev;
+  if (!byStaff) S.manualClicks++;
   S.stats.cogsTotal = (S.stats.cogsTotal || 0) + cogsCost; S.stats.bonusIncome = (S.stats.bonusIncome || 0) + bonusEarn;
   addTodayRevenue('lemonade', totalRev);
   const st = stockOf('lemonade'); st.items.i2 = Math.max(0, (st.items.i2 || 0) - 1); // glasset er solgt og væk fra lageret
   const hl = GAME.hourLedger.lemonade || (GAME.hourLedger.lemonade = { rev: 0, exp: 0, net: 0, openHours: 0, cogs: 0, wages: 0, purchases: 0 });
   hl.rev += totalRev; hl.cogs = (hl.cogs || 0) + cogsCost; hl.exp += cogsCost; hl.net += totalRev - cogsCost;
-  floatText('+' + fmtMoney(totalRev) + (doubled ? ' ⚡ 2×' : ''));
-  if (doubled) floatText(`⚡ SPECIALMINUT · 2× pris (${specialNames(spNow)})`, 'big', 0);
-  if (bonusEarn > 0.005) floatText('⭐ Bonusvarer +' + fmtMoney(doubled ? bonusEarn * 2 : bonusEarn), 'green', 0);
-  S.lemonadeSales = (S.lemonadeSales || 0) + 1;
-  floatText('🍋 +2 % indkomst · nu +' + fmtPct(bonusPct()) + ' %', 'green', 0);
-  if (S.manualClicks >= 1 && (S.lemonadeSales === 1 || S.lemonadeSales % 10 === 0)) {
-    toast(`<div class="toast-ico">🍋</div><div><b>Salgsbonus: +${fmtPct(bonusPct())} % indkomst</b><span>${S.lemonadeSales}. lemonade solgt – al din indkomst (salg, automatisk omsætning og manuelt arbejde) er nu ${fmtPlain(incomeBonus(), 2)}× større. Bonussen fortsætter med +2 % for hvert lemonade, du sælger.</span></div>`, 'mint');
+  if (byStaff) {
+    // Solgt af Salgsmedarbejderen: pengene og bonussen tæller med, men den permanente +2 %-salgsbonus er forbeholdt dine egne salg
+    S.stats.staffSales = (S.stats.staffSales || 0) + 1;
+    if (typeof W3D !== 'undefined' && W3D.lemonade) W3D.lemonade.sellerServeT = 0.8;
+    floatText('+' + fmtMoney(totalRev) + (doubled ? ' ⚡ 2×' : '') + ' · solgt af sælger', 'blue');
+  } else {
+    floatText('+' + fmtMoney(totalRev) + (doubled ? ' ⚡ 2×' : ''));
+    if (doubled) floatText(`⚡ SPECIALMINUT · 2× pris (${specialNames(spNow)})`, 'big', 0);
+    if (bonusEarn > 0.005) floatText('⭐ Bonusvarer +' + fmtMoney(doubled ? bonusEarn * 2 : bonusEarn), 'green', 0);
+    S.lemonadeSales = (S.lemonadeSales || 0) + 1;
+    floatText('🍋 +2 % indkomst · nu +' + fmtPct(bonusPct()) + ' %', 'green', 0);
+    if (S.manualClicks >= 1 && (S.lemonadeSales === 1 || S.lemonadeSales % 10 === 0)) {
+      toast(`<div class="toast-ico">🍋</div><div><b>Salgsbonus: +${fmtPct(bonusPct())} % indkomst</b><span>${S.lemonadeSales}. lemonade solgt – al din indkomst (salg, automatisk omsætning og manuelt arbejde) er nu ${fmtPlain(incomeBonus(), 2)}× større. Bonussen fortsætter med +2 % for hvert lemonade, du sælger.</span></div>`, 'mint');
+    }
   }
   sfx.cash(); HUD.dirty = true;
   kitChanged(true);
   if (checkMilestones()) { if (GAME.phoneOpen) renderPhone(); }
   updateHUD();
+  return totalRev;
 }
+
+/* ------------------------------ lemonadebodens ansatte (fysisk arbejde) ------------------------------ */
+// Salgsmedarbejderen: sælger færdige glas fra bakken til kunderne ved disken (samme pris, som når du selv sælger med E).
+// Produktionsmedarbejderen: sætter tomme glas på bakken, lægger 1 citron + 1 vand i en ledig blender, blender og hælder op i glassene.
+function updateLemonadeSeller(dt) {
+  const a = GAME.staffAI.seller; a.cd = Math.max(0, a.cd - dt); if (a.cd > 0) return;
+  const S = GAME.state; if (!S.owned.lemonade) return;
+  if (!(S.staff.lemonade && S.staff.lemonade.seller > 0)) return;
+  if (!DATA3D.isOpenAt(DATA3D.byId.lemonade, dayInfo(S.totalMinutes).hour)) return;
+  const gi = lemonadeFullIdx(); if (gi < 0) return;
+  if (!lemonadeFrontCustomer()) return;
+  a.cd = 1.15; // sælgeren skal lige nå at række glasset videre
+  completeLemonadeSale(gi, true);
+}
+function updateLemonadeMaker(dt) {
+  const a = GAME.staffAI.maker; a.cd = Math.max(0, a.cd - dt); a.hintCd = Math.max(0, (a.hintCd || 0) - dt); if (a.cd > 0) return;
+  const S = GAME.state; if (!S.owned.lemonade) return;
+  if (!(S.staff.lemonade && S.staff.lemonade.maker > 0)) return;
+  if (!DATA3D.isOpenAt(DATA3D.byId.lemonade, dayInfo(S.totalMinutes).hour)) return;
+  const kit = kitState(); const st = stockOf('lemonade');
+  // 1) hæld færdig lemonade op i et tomt glas på bakken
+  for (let bi = 0; bi < kit.blenders.length; bi++) {
+    const b = kit.blenders[bi];
+    if (b.state === 'ready' && !b.pour) {
+      const gi = kitFirstEmptyGlass(kit);
+      if (gi >= 0) { b.pour = { idx: gi }; b.byStaff = true; sfx.pour(1.1); kitChanged(false); save(); a.cd = 0.35; return; }
+    }
+  }
+  // 2) sæt tomme glas klar på bakken, hvis der er ledige pladser (og ingen tomme glas står der)
+  const emptyGlass = kitHasEmptyGlass(kit); const freeSlot = kitFirstFreeSlot(kit);
+  if (!emptyGlass && freeSlot >= 0 && kitShelfUnits('i2') >= 0.999) { kit.tray[freeSlot] = { full: false, bonuses: [] }; kitChanged(true); a.cd = 0.55; return; }
+  // 3) fyld en ledig blender med 1 citron + 1 vand og blend
+  let idleB = -1; for (let bi = 0; bi < kit.blenders.length; bi++) { const b = kit.blenders[bi]; if (b.state === 'idle' && Object.keys(b.items).length === 0) { idleB = bi; break; } }
+  if (idleB < 0) return; // begge blendere er i brug
+  const hasC = (st.items.i0 || 0) >= 0.999, hasW = (st.items.i1 || 0) >= 0.999;
+  const canGlass = emptyGlass || (freeSlot >= 0 && kitShelfUnits('i2') >= 0.999);
+  if (hasC && hasW && canGlass) {
+    const b = kit.blenders[idleB]; b.items = { i0: 1, i1: 1 };
+    if (kitStartBlend(idleB, true)) { a.cd = 0.3; return; }
+  }
+  // 4) kan maskineriet ikke komme videre? Giv et lille vink om, hvad der mangler (højst hvert 25. sek.)
+  let missing = '';
+  if (!hasC) missing += ' citroner'; if (!hasW) missing += ' vand';
+  if (hasC && hasW && !canGlass) { if (freeSlot < 0) missing += ' en ledig plads på glasbakken (sælg nogle glas eller køb flere pladser i telefonen)'; else missing += ' glas (Plastikkopper)'; }
+  if (missing && a.hintCd <= 0) {
+    a.hintCd = 25;
+    toast(`<div class="toast-ico">🧑‍💼</div><div><b>Produktionsmedarbejderen venter på varer</b><span>Der mangler${missing} på lageret – bestil mere i telefonen (P → 📦 Lager → Supplies), så går arbejdet i gang igen.</span></div>`, 'teal', 6000);
+  }
+}
+function updateLemonadeStaffAI(dt) { if (!(dt > 0)) return; const st = GAME.state.staff; if (!st || !st.lemonade) return; updateLemonadeMaker(dt); updateLemonadeSeller(dt); }
 
 /* ------------------------------ player actions ------------------------ */
 function manualValueFor(id) { const def = DATA3D.byId[id]; return Math.max(1, DATA3D.manualValue(def, dayInfo(GAME.state.totalMinutes).hour) * incomeBonus()); }
@@ -1526,7 +1601,8 @@ function loadSaved() {
 function resetGame() {
   GAME.state = freshState(); sfx.muted = false; if (sfx.master) sfx.master.gain.value = 0.55;
   GAME.orderSeq = 1; GAME.staffBiz = null; GAME.stockBiz = null; GAME.stockTab = 'supplies'; GAME.stockStatus = {};
-  GAME.specialKey = null; GAME.specialActive = undefined; hideSpecialBanner();
+  GAME.specialKey = null; GAME.specialActive = undefined; GAME.specialPreviewKey = null; hideSpecialBanner();
+  GAME.staffAI = { maker: { cd: 0, hintCd: 0 }, seller: { cd: 0 } };
   for (const b of BIZ) W3D.setOwned(b.id, false);
   for (const b of W3D.buildingList) { b.empSig = ''; for (const e of b.empNpcs) b.interior.remove(e.p.group); b.empNpcs = []; for (const c of b.custNpcs) b.interior.remove(c.p.group); b.custNpcs = []; if (b.doorOpen) toggleDoor(b); }
   if (W3D.initLemonade) W3D.initLemonade(); // rydder kunder, ansatte-NPC'er og den fysiske bod (kasser/blender/glas)
@@ -1605,7 +1681,7 @@ function phoneBizHTML() {
       const extra = def.id === 'lemonade' ? ` · 🍋 +${fmtPct(bonusPct())} %` : def.id === 'carwash' ? ' · 🚗 $120/bil' : '';
       html += `<div class="biz-row owned">
         <span class="bi-ico" style="background:${def.color}22;border-color:${def.color}66">${def.icon}</span>
-        <div class="bi-main"><b>${def.name}</b><small><span class="dot ${on ? 'dot-open' : 'dot-closed'}"></span>${statusTxt} · ${DATA3D.hoursText(def)} ${stBadge}</small><small><b style="color:${avg >= 0 ? '#8ff0b5' : '#ff9aa8'}">${fmtSigned(avg)}/time</b> i snit${extra}${next && next.goal.biz === def.id ? ' · 🎯 næste mål' : ''}</small></div>
+        <div class="bi-main"><b>${def.name}</b><small><span class="dot ${on ? 'dot-open' : 'dot-closed'}"></span>${statusTxt} · ${DATA3D.hoursText(def)} ${stBadge}</small><small>${def.id === 'lemonade' ? '<b style="color:#8ff0b5">sælges som glas</b> – prisen pr. glas følger efterspørgslen' : `<b style="color:${avg >= 0 ? '#8ff0b5' : '#ff9aa8'}">${fmtSigned(avg)}/time</b> i snit`}${extra}${next && next.goal.biz === def.id ? ' · 🎯 næste mål' : ''}</small></div>
         <div class="bi-side"><b style="color:#8ff0b5">EJET</b></div>
       </div>`;
       continue;
@@ -1707,7 +1783,7 @@ function phoneStockHTML() {
   if (tab === 'upgrades') return html + stockUpgradesHTML(bizId, def, st);
   const cap = stockCapacityOf(bizId); const usedQty = stockTotalQty(bizId); const free = stockFree(bizId);
   if (def.perCar) html += `<div class="ph-card cw-info"><p style="margin:0">🚗 <b>Bilvask:</b> hver bil giver <b>${fmtMoney(Math.round(def.perCar.revenue * incomeBonus() * 100) / 100)}</b>, når den er vasket. De 3 faste varer bruges pr. bil – og bonusvarer (valgfrie) sælges også pr. bil og giver deres bonus med det samme.</p></div>`;
-  if (bizId === 'lemonade') html += `<div class="ph-card cw-info"><p style="margin:0">🍋 <b>Lemonadebod:</b> <b>hylden bag boden er dit lager</b> – 10 citroner, 6 vand og 8 glas pr. kasse (bonusvarer: 8 pr. kasse). Leveringsfyren sætter nye kasser direkte på hylden. Lav selv lemonaden bag boden: <b>højre klik</b> på en kasse på hylden åbner den direkte på hylden (venstre klik tager en vare ud), eller tag hele kassen med venstre klik. Læg 1 citron + 1 vand (+ bonusser) i en blender, blend → <b>4 portioner</b> lemonade, hæld op i glassene på bakken og sælg glasset med <b>E</b> til kunden. Bonusvarer i kanden gælder alle 4 glas. Under <b>🏗️ Lageropgraderinger</b> kan du købe flere glaspladser (${fmtMoney(KIT_TRAY_COST)} pr. stk.) og en ekstra blender (${fmtMoney(KIT_BLENDER_COST)}).</p><p style="margin:6px 0 0">${lemonSpecialPhoneText()}</p></div>`;
+  if (bizId === 'lemonade') html += `<div class="ph-card cw-info"><p style="margin:0">🍋 <b>Lemonadebod:</b> <b>hylden bag boden er dit lager</b> – 10 citroner, 6 vand og 8 glas pr. kasse (bonusvarer: 8 pr. kasse). Leveringsfyren sætter nye kasser direkte på hylden. Lav selv lemonaden bag boden: <b>højre klik</b> på en kasse på hylden åbner den direkte på hylden (venstre klik tager en vare ud), eller tag hele kassen med venstre klik. Læg 1 citron + 1 vand (+ bonusser) i en blender, blend → <b>4 portioner</b> lemonade, hæld op i glassene på bakken og sælg glasset med <b>E</b> til kunden. Bonusvarer i kanden gælder alle 4 glas. Under <b>🏗️ Lageropgraderinger</b> kan du købe flere glaspladser (${fmtMoney(KIT_TRAY_COST)} pr. stk.) og en ekstra blender (${fmtMoney(KIT_BLENDER_COST)}). <b>Ansatte:</b> Produktionsmedarbejderen sætter glas klar, blander 1 citron + 1 vand og hælder op i glassene, og Salgsmedarbejderen sælger de færdige glas til kunderne (samme pris, som når du selv sælger med E – men din +2 %-salgsbonus er kun for dine egne salg).</p><p style="margin:6px 0 0">${lemonSpecialPhoneText()}</p></div>`;
   html += `<div class="stock-line"><span>Kapacitet <b>${NF0.format(Math.round(usedQty))} / ${NF0.format(cap)}</b></span><span>Ledig plads <b>${NF0.format(Math.max(0, Math.floor(free)))}</b></span></div><div class="sr-bar big"><i style="width:${Math.min(100, usedQty / cap * 100).toFixed(1)}%"></i></div>`;
   html += `<div class="sect-title">Skal have · 3 faste varer</div>`;
   for (const it of def.requiredItems) html += stockItemRowHTML(bizId, def, st, it, true);
@@ -1941,7 +2017,7 @@ function showHelpModal() {
     <ul class="how">
       <li><span>🎮</span><div><b>Bevæg dig:</b> <b>WASD</b> for at gå, <b>Skift</b> for at løbe, <b>Mellemrum</b> for at hoppe, og brug <b>musen</b> til at kigge rundt. Klik i spillet for at låse musen igen, hvis du har trykket Esc.</div></li>
       <li><span>🚪</span><div><b>Interager med E:</b> Åbn og luk døre, køb virksomheder ved døren, betjen kassen/computeren/maskinen ved den gyldne ring, og tal med medarbejdere og kunder.</div></li>
-      <li><span>🍋</span><div><b>Lemonadeboden – lav din egen lemonade:</b> Hylden bag boden er dit <b>lager</b> (10 citroner, 6 vand og 8 glas pr. kasse; bonusvarer 8 pr. kasse). <b>Venstre museklik</b> bruges til alt fysisk: tag en kasse fra hylden → sæt den ned (på disken eller fortovet) → åbn den → tag en citron, en vandflaske eller et glas. <b>Højre klik</b> på en kasse på hylden åbner den direkte på hylden – så kan du tage varer ud med venstre klik uden at flytte kassen (højre klik igen lukker den). Sæt glasset på <b>bakken</b> ved blenderen (4 pladser fra start), læg <b>1 citron + 1 vand</b> (og gerne bonusvarer) i blenderen → <b>Blend</b> → <b>4 portioner</b> lemonade → <b>Hæld op i glas</b> (ét glas pr. klik). Bonusvarer i kanden gælder alle 4 glas. I telefonen under <b>📦 Lager → 🏗️ Lageropgraderinger</b> kan du købe flere glaspladser ($50 pr. stk., op til 8) og en <b>ekstra blender</b> til $500, som spawner på disken ved siden af den første. <b>⚡ Specialminut:</b> Hvert 10. minut (rigtig tid) kommer et specialminut på 1 minut, hvor én kombination af to bonusvarer giver <b>2× pris</b> pr. glas. Kombinationen afsløres allerede <b>30 sekunder før</b> med et lille banner i toppen og en toast – og når minuttet starter, vises den stort på skærmen og bliver så mindre og bliver i toppen, indtil minuttet er slut. Specialminutter starter <b>ikke om natten eller tæt på lukketid</b> – de udskydes til næste gang, boden har åbent. Når et glas er fyldt, sælger du det med <b>E</b>, når en kunde står ved disken. Leveringsfyren bærer nye kasser fra lastbilen direkte op på hylden.<br>I dine andre virksomheder kan du stadig arbejde selv ved den gyldne ring med <b>E</b>.<br><b>Salgsbonus:</b> Hvert lemonade, du selv sælger, øger din indkomst med <b>+2 %</b> – for altid! Bonussen lægges sammen (10 salg = +20 %, 50 salg = +100 %) og gælder både salg, automatisk omsætning og manuelt arbejde i alle virksomheder.</div></li>
+      <li><span>🍋</span><div><b>Lemonadeboden – lav din egen lemonade:</b> Hylden bag boden er dit <b>lager</b> (10 citroner, 6 vand og 8 glas pr. kasse; bonusvarer 8 pr. kasse). <b>Venstre museklik</b> bruges til alt fysisk: tag en kasse fra hylden → sæt den ned (på disken eller fortovet) → åbn den → tag en citron, en vandflaske eller et glas. <b>Højre klik</b> på en kasse på hylden åbner den direkte på hylden – så kan du tage varer ud med venstre klik uden at flytte kassen (højre klik igen lukker den). Sæt glasset på <b>bakken</b> ved blenderen (4 pladser fra start), læg <b>1 citron + 1 vand</b> (og gerne bonusvarer) i blenderen → <b>Blend</b> → <b>4 portioner</b> lemonade → <b>Hæld op i glas</b> (ét glas pr. klik). Bonusvarer i kanden gælder alle 4 glas. I telefonen under <b>📦 Lager → 🏗️ Lageropgraderinger</b> kan du købe flere glaspladser ($50 pr. stk., op til 8) og en <b>ekstra blender</b> til $500, som spawner på disken ved siden af den første. <b>⚡ Specialminut:</b> Hvert 10. minut (rigtig tid) kommer et specialminut på 1 minut, hvor én kombination af to bonusvarer giver <b>2× pris</b> pr. glas. Kombinationen afsløres allerede <b>30 sekunder før</b> med et lille banner i toppen og en toast – og når minuttet starter, vises den stort på skærmen og bliver så mindre og bliver i toppen, indtil minuttet er slut. Specialminutter starter <b>ikke om natten eller tæt på lukketid</b> – de udskydes til næste gang, boden har åbent. <b>Ansatte i boden:</b> Produktionsmedarbejderen sætter tomme glas på bakken, blander 1 citron + 1 vand og hælder op i glassene – og Salgsmedarbejderen sælger de færdige glas til kunderne ved disken (samme pris som dit eget E-salg, men +2 %-salgsbonussen er kun for dine egne salg). De bruger kun råvarer, der faktisk er på lager – mangler der noget, siger de til. Når et glas er fyldt, sælger du det med <b>E</b>, når en kunde står ved disken. Leveringsfyren bærer nye kasser fra lastbilen direkte op på hylden.<br>I dine andre virksomheder kan du stadig arbejde selv ved den gyldne ring med <b>E</b>.<br><b>Salgsbonus:</b> Hvert lemonade, du selv sælger, øger din indkomst med <b>+2 %</b> – for altid! Bonussen lægges sammen (10 salg = +20 %, 50 salg = +100 %) og gælder både salg, automatisk omsætning og manuelt arbejde i alle virksomheder.</div></li>
       <li><span>📱</span><div><b>Telefonen (P):</b> Køb nye virksomheder, administrer medarbejdere og lager, se milepæle og overblik.</div></li>
       <li><span>🚗</span><div><b>Bilvask (drive-in):</b> Biler kører selv ind gennem <b>porten</b> i facaden, vaskes i hallen og kører ud bagom. <b>Hver bil giver $120</b> – du skal ikke trykke på nogen knap. Der bruges 1 Bilshampoo, 2 Vand og 1 Glasrens pr. bil (alle $10/enhed). <b>Bonusvarer</b> (valgfrie, f.eks. Polermiddel +$24) sælges også pr. bil og giver deres bonus med det samme, så længe der er nok på lager. Flere bilvaskere gør bilen færdig hurtigere, og mere personale giver flere biler i timen.</div></li>
       <li><span>👥</span><div><b>Medarbejdere (låses op, når du har fået $1.000):</b> Hver virksomhed har en fast række <b>nummererede pladser</b> efter virksomhedens egne roller: nr. 1 koster <b>$500</b>, nr. 2 $1.000, nr. 3 $1.500 osv. Der er kun to knapper: <b>Ansæt</b> og <b>Fyr</b> (gratis – pladsen kan genansættes til samme pris). Alle arbejder hele åbningstiden. <b>Løn:</b> Ingen timeløn – hver ansat får <b>2 % af virksomhedens daglige indtjening</b> (alt, hvad virksomheden tjener i dag, også bonusvarer). Beløbet vises som <b>"Skyldig løn"</b>, og du kan ikke bruge penge, så kontoen kommer under det. Lønnen udbetales automatisk ved midnat (eller når du bruger "Gem & skip natten").</div></li>
@@ -2105,6 +2181,7 @@ function update(dt, t, clockDt) {
     updateWeather();
     checkStaffUnlock(); // medarbejdersystemet låses op, når du har fået $1.000
   }
+  if (!GAME.modalOpen) updateLemonadeStaffAI(clockDt); // Salgs- og Produktionsmedarbejderen arbejder fysisk bag boden
   updateLemonadeSpecial(); // specialminut hvert 10. minut (banner, toast, lyd)
   W3D.ctx = currentCtx();
   // player controls only when no overlay
