@@ -266,7 +266,7 @@ function stockWarnSummary() {
   for (const def of BIZ) {
     if (!GAME.state.owned[def.id]) continue;
     const st = stockOf(def.id);
-    for (const it of def.items) { const s = itemStatusOf(it, st.items[it.id] || 0); if (s === 'out' || s === 'red') red++; else if (s === 'yellow') yellow++; }
+    for (const it of def.items) { if (!it.critical) continue; const s = itemStatusOf(it, st.items[it.id] || 0); if (s === 'out' || s === 'red') red++; else if (s === 'yellow') yellow++; }
   }
   return { red, yellow };
 }
@@ -366,6 +366,7 @@ function checkStockAlerts() {
       const status = itemStatusOf(it, st.items[it.id] || 0);
       const prev = GAME.stockStatus[def.id + '|' + it.id];
       GAME.stockStatus[def.id + '|' + it.id] = status;
+      if (!it.critical) continue; // valgfrie varer (fx Polermiddel) udløser ikke mangel-advarsler
       const rank = { green: 0, yellow: 1, red: 2, out: 3 };
       if (prev != null && rank[status] > rank[prev] && !msg) {
         const txt = status === 'out' ? 'er <b>udsolgt</b> – aktiviteten stoppes, indtil du bestiller mere!' : status === 'red' ? 'er <b>næsten tom</b>' : 'er ved at være <b>lav</b>';
@@ -407,9 +408,45 @@ function wagesOf(id, hour) {
   for (const e of rosterOf(id)) { const role = roleOf(def, e.roleId); if (role && empOnShift(e, def, h)) w += empWage(e, role); }
   return w;
 }
+/* ------------------------------ Bilvask: per-bil model ---------------- */
+// Hver bil, der kører ind gennem porten og bliver vasket, giver $120.
+// Forbrug pr. bil: 1 Bilshampoo, 2 Vand, 1 Glasrens (alle $10/enhed = $40).
+// Polermiddel er valgfrit: 1 stk. pr. bil → +20 % ($24 ekstra), så længe der er polermiddel på lager.
+function carwashStaffFactor(cap) { return Math.min(1.5, 0.35 + 0.65 * Math.min(1, Math.max(0, cap) / 0.95) + 0.30 * Math.max(0, Math.min(2, cap) - 1)); }
+function carwashCanWash() {
+  const st = stockOf('carwash'); const needs = DATA3D.byId.carwash.perCar.needs;
+  for (const iid in needs) if ((st.items[iid] || 0) + 1e-9 < needs[iid]) return false;
+  return true;
+}
+function carwashPolishAvailable() { const st = stockOf('carwash'); const pc = DATA3D.byId.carwash.perCar; return (st.items[pc.polish.itemId] || 0) + 1e-9 >= pc.polish.qty; }
+// Forventet antal biler pr. time og indtjening (bruges til visning, offline-beregning og skip nat)
+function carwashExpected(hour, limitByStock) {
+  const def = DATA3D.byId.carwash; const pc = def.perCar; const d = def.dNorm[hour];
+  const cap = capacityOf('carwash', hour); const factor = carwashStaffFactor(cap);
+  if (d <= 0) return { open: false, cars: 0, rev: 0, cogs: 0, polishCars: 0, cap, factor };
+  let cars = def.baseCarsPerHour * d * factor;
+  const st = stockOf('carwash'); const needs = pc.needs;
+  if (limitByStock) for (const iid in needs) cars = Math.min(cars, Math.max(0, st.items[iid] || 0) / needs[iid]);
+  const polishQty = pc.polish.qty; const polishStock = Math.max(0, st.items[pc.polish.itemId] || 0);
+  const polishCars = Math.min(cars, polishStock / polishQty);
+  const base = incomeBonus();
+  const rev = cars * pc.revenue * base + polishCars * pc.revenue * pc.bonus * base;
+  let cogs = 0;
+  for (const iid in needs) { const it = def.items.find((x) => x.id === iid); cogs += cars * needs[iid] * it.cost; }
+  if (polishCars > 0) { const pit = def.items.find((x) => x.id === pc.polish.itemId); cogs += polishCars * polishQty * pit.cost; }
+  return { open: true, cars, rev, cogs, polishCars, cap, factor };
+}
 function ratesFor(id, hour) {
   const S = GAME.state; const def = DATA3D.byId[id]; if (!S.owned[id]) return null;
   const open = DATA3D.isOpenAt(def, hour); const d = def.dNorm[hour];
+  if (def.perCar) {
+    // Bilvask: indtægten kommer pr. bil (ikke som en fast timeomsætning)
+    const cap = capacityOf(id, hour); const wages = open ? wagesOf(id, hour) : 0;
+    const canDo = carwashCanWash(); const e = carwashExpected(hour, false);
+    const cars = (open && canDo) ? e.cars : 0; const rev = (open && canDo) ? e.rev : 0; const cogs = (open && canDo) ? e.cogs : 0;
+    const expenses = wages + cogs + def.fixed; const net = rev - expenses;
+    return { open, d, cap, rev, trickle: 0, bonus: incomeBonus(), supply: canDo ? 1 : 0, flow: cars, cars, polishCars: (open && canDo) ? e.polishCars : 0, wages, cogs, variable: cogs, fixed: def.fixed, expenses, net, autoRev: rev, perCar: true };
+  }
   const cap = capacityOf(id, hour); const wages = open ? wagesOf(id, hour) : 0;
   const supply = stockSupply(id); const bonus = incomeBonus();
   const flow = open ? (cap > 0.001 ? cap : DATA3D.PASSIVE_MANUAL_FACTOR) : 0;
@@ -445,8 +482,17 @@ function currentCtx() {
     }
     staff[def.id] = cnt; activeStaff[def.id] = list;
   }
+  // Bilvask: levende biler i 3D (ankomstinterval, vasketid, polermiddel-status)
+  const cwDef = DATA3D.byId.carwash; const cwCap = capacityOf('carwash', hour); const cwFactor = carwashStaffFactor(cwCap); const cwD = cwDef.dNorm[hour];
+  const cwCarsPerHour = cwDef.baseCarsPerHour * cwD * cwFactor;
+  const cwWashers = activeEmployees('carwash', hour).filter((e) => e.roleId === 'washer').length;
+  const carwash = {
+    owned: !!S.owned.carwash, open: DATA3D.isOpenAt(cwDef, hour), canWash: !!S.owned.carwash && carwashCanWash(),
+    interval: cwCarsPerHour > 0.05 ? DATA3D.SECONDS_PER_GAME_HOUR / cwCarsPerHour : 999, // sekunder mellem biler
+    washTime: Math.max(4.0, 7.2 - 1.1 * Math.min(2, cwWashers)), carsPerHour: cwCarsPerHour, polish: carwashPolishAvailable(), dNorm: cwD
+  };
   return {
-    player, unlocked: S.unlocked, owned, open, staff, hired, activeStaff, capacity,
+    player, unlocked: S.unlocked, owned, open, staff, hired, activeStaff, capacity, carwash,
     lemonadeOpen: open.lemonade, lemonadeStaff: staff.lemonade || {}, lemonadeDemand: DATA3D.byId.lemonade.dNorm[hour]
   };
 }
@@ -455,12 +501,38 @@ function applyNet(amount, hour, id) {
   GAME.state.bank += amount; GAME.state.totalEarned += Math.max(0, amount);
   if (GAME.hourLedger && id) { const l = GAME.hourLedger[id] || (GAME.hourLedger[id] = { rev: 0, exp: 0, net: 0, cogs: 0, wages: 0, purchases: 0 }); l.net += amount; }
 }
-function accrueHour(hour, dHours) {
+function accrueHour(hour, dHours, offlineSim) {
   const S = GAME.state;
   for (const def of BIZ) {
     if (!S.owned[def.id]) continue;
     const r = ratesFor(def.id, hour);
     const st = stockOf(def.id);
+    if (def.perCar) {
+      // Bilvask: i live-drift kommer indtægterne fra de rigtige biler, der kører gennem porten (W3D.hooks.carwashComplete).
+      // Her i live-drift trækkes kun løn og faste udgifter. Ved offline-beregning / skip nat simuleres de forventede biler.
+      let rev = 0, cogs = 0;
+      if (offlineSim && r.open && dHours > 0) {
+        const e = carwashExpected(hour, true); const pc = def.perCar; const needs = pc.needs;
+        const cars = e.cars * dHours;
+        if (cars > 0) {
+          for (const iid in needs) st.items[iid] = Math.max(0, (st.items[iid] || 0) - cars * needs[iid]);
+          const polishQty = pc.polish.qty; const polishStock = Math.max(0, st.items[pc.polish.itemId] || 0);
+          const polishCars = Math.min(cars, polishStock / polishQty);
+          st.items[pc.polish.itemId] = Math.max(0, polishStock - polishCars * polishQty);
+          let c = 0; for (const iid in needs) c += cars * needs[iid] * def.items.find((x) => x.id === iid).cost;
+          if (polishCars > 0) c += polishCars * polishQty * def.items.find((x) => x.id === pc.polish.itemId).cost;
+          cogs = c; rev = cars * pc.revenue * incomeBonus() + polishCars * pc.revenue * pc.bonus * incomeBonus();
+          S.stats.carwashCars = (S.stats.carwashCars || 0) + cars;
+        }
+      }
+      const net = rev - (r.wages + r.fixed) * dHours - cogs;
+      S.bank += net; if (net > 0) S.totalEarned += net;
+      const lcw = GAME.hourLedger[def.id] || (GAME.hourLedger[def.id] = { rev: 0, exp: 0, net: 0, openHours: 0, cogs: 0, wages: 0, purchases: 0 });
+      lcw.rev += rev; lcw.exp += (r.wages + r.fixed) * dHours + cogs; lcw.net += net; if (r.open) lcw.openHours += dHours;
+      lcw.cogs = (lcw.cogs || 0) + cogs; lcw.wages = (lcw.wages || 0) + r.wages * dHours;
+      S.stats.cogsTotal = (S.stats.cogsTotal || 0) + cogs;
+      continue;
+    }
     let actualCogs = 0;
     if (r.open && dHours > 0 && r.flow > 0) {
       for (const it of def.items) {
@@ -531,7 +603,7 @@ function simulateOffline(elapsedMs) {
   const wasQuiet = GAME.simQuiet; GAME.simQuiet = true;
   while (cur < end - 1e-6 && guard++ < 260) {
     const nextB = (Math.floor(cur / 60 + 1e-9) + 1) * 60; const step = Math.min(end, nextB) - cur; const hour = Math.floor(cur / 60) % 24;
-    accrueHour(hour, step / 60); cur += step; S.totalMinutes = cur;
+    accrueHour(hour, step / 60, true); cur += step; S.totalMinutes = cur;
     autoRestockAll(); finalizeOrdersUntil(cur);
   }
   GAME.simQuiet = wasQuiet;
@@ -539,6 +611,7 @@ function simulateOffline(elapsedMs) {
   for (const def of BIZ) { if (!S.owned[def.id]) continue; for (const o of stockOf(def.id).orders.slice()) { if (o.status === 'truck' || o.status === 'unloading') completeOrder(def.id, o.id, Math.max(o.eta, end)); } }
   S.totalMinutes = end; GAME.hourLedger = {}; GAME.lastHour = null;
   refreshAllStockVisuals();
+  if (typeof W3D !== 'undefined' && W3D.resetCarwash) W3D.resetCarwash(); // undgå dobbeltbetaling for en bil, der stod midt i vasken
   return { gain: S.bank - before, gameMinutes: deltaMin, realSeconds: elapsedMs / 1000, capped: (elapsedMs / 1000) * 1.2 > DATA3D.OFFLINE_CAP_HOURS * 60 };
 }
 
@@ -568,7 +641,7 @@ function skipNight() {
   let cur = startMin, guard = 0;
   while (cur < target - 1e-6 && guard++ < 80) {
     const nextB = (Math.floor(cur / 60 + 1e-9) + 1) * 60; const step = Math.min(target, nextB) - cur; const hour = Math.floor(cur / 60) % 24;
-    accrueHour(hour, step / 60); cur += step; S.totalMinutes = cur;
+    accrueHour(hour, step / 60, true); cur += step; S.totalMinutes = cur;
     autoRestockAll(); finalizeOrdersUntil(cur);
   }
   GAME.simQuiet = wasQuiet;
@@ -581,6 +654,7 @@ function skipNight() {
   }
   S.totalMinutes = target; GAME.hourLedger = {}; GAME.lastHour = null;
   if (W3D.clearDeliveries) W3D.clearDeliveries();
+  if (W3D.resetCarwash) W3D.resetCarwash();
   // Ryd lemonadekøen fra i nat, så morgenen starter friskt
   if (W3D.lemonade) { for (const c of W3D.lemonade.customers) scene.remove(c.p.group); W3D.lemonade.customers = []; W3D.lemonade.spawnTimer = 1.0; }
   refreshAllStockVisuals();
@@ -697,7 +771,7 @@ function doInteract() {
 function manualValueFor(id) { const def = DATA3D.byId[id]; return Math.max(1, DATA3D.manualValue(def, dayInfo(GAME.state.totalMinutes).hour) * incomeBonus()); }
 function manualWork(id) {
   const S = GAME.state; const def = DATA3D.byId[id];
-  if (!S.owned[id]) return;
+  if (!S.owned[id] || def.noManual) return; // Bilvask tjener penge pr. bil – ikke ved at trykke på en knap
   const now = performance.now(); if (now - (workCd[id] || 0) < 420) return;
   const hour = dayInfo(S.totalMinutes).hour;
   if (!DATA3D.isOpenAt(def, hour)) { toast(`<div class="toast-ico">🌙</div><div><b>${def.name} har lukket</b><span>Åbningstid: ${DATA3D.hoursText(def)}</span></div>`, 'red'); sfx.deny(); return; }
@@ -862,11 +936,15 @@ function loadSaved() {
     if (p.stock && typeof p.stock === 'object') {
       for (const def of BIZ) {
         const ps = p.stock[def.id]; if (!ps || typeof ps !== 'object') continue;
+        // Har varelisten ændret sig (fx Bilvask før ombygningen til 3 varer + polermiddel), så start med de nye standardbeholdninger
+        const psItems = ps.items && typeof ps.items === 'object' ? ps.items : {};
+        const psKeys = Object.keys(psItems);
+        if (!def.items.every((it) => typeof psItems[it.id] === 'number') || !psKeys.every((k) => def.items.some((it) => it.id === k))) continue;
         const st = S.stock[def.id];
         st.level = clamp(Math.floor(num(ps.level, 0)), 0, def.stockUpgradeMax);
         for (const it of def.items) {
           st.items[it.id] = Math.max(0, num(ps.items && ps.items[it.id], it.start));
-          st.auto[it.id] = (ps.auto && typeof ps.auto[it.id] === 'boolean') ? ps.auto[it.id] : true;
+          st.auto[it.id] = (ps.auto && typeof ps.auto[it.id] === 'boolean') ? ps.auto[it.id] : (it.autoDefault !== false);
         }
         if (Array.isArray(ps.orders)) for (const o of ps.orders) {
           if (!o || !def.items.some((i) => i.id === o.itemId)) continue;
@@ -895,6 +973,7 @@ function resetGame() {
   for (const b of W3D.buildingList) { b.empSig = ''; for (const e of b.empNpcs) b.interior.remove(e.p.group); b.empNpcs = []; for (const c of b.custNpcs) b.interior.remove(c.p.group); b.custNpcs = []; if (b.doorOpen) toggleDoor(b); }
   if (W3D.lemonade) { for (const c of W3D.lemonade.customers) scene.remove(c.p.group); W3D.lemonade.customers = []; }
   if (W3D.clearDeliveries) W3D.clearDeliveries();
+  if (W3D.resetCarwash) W3D.resetCarwash();
   refreshAllStockVisuals();
   player.x = SPAWN.x; player.z = SPAWN.z; player.y = GROUND; player.yaw = SPAWN.yaw; player.pitch = SPAWN.pitch; vy = 0; onGround = true;
   GAME.hourLedger = {}; GAME.lastHour = null; GAME.weatherBlock = null; W3D.setWeather('clear');
@@ -951,7 +1030,7 @@ function phoneBizHTML() {
       const stBadge = sc.red ? `<span class="pill red">📦 ${sc.red} mangler</span>` : sc.yellow ? `<span class="pill yellow">📦 ${sc.yellow} lave</span>` : `<span class="pill green">📦 Lager OK</span>`;
       return `<div class="biz-row owned">
         <span class="bi-ico" style="background:${def.color}22;border-color:${def.color}66">${def.icon}</span>
-        <div class="bi-main"><b>${def.name}</b><small><span class="dot ${on ? 'dot-open' : 'dot-closed'}"></span>${status} · ${DATA3D.hoursText(def)}</small><small>Netto (gns.): <b style="color:${avg >= 0 ? '#8ff0b5' : '#ff9aa8'}">${fmtSigned(avg)}/time</b>${def.id === 'lemonade' ? ` · 🍋 Salgsbonus <b style="color:#ffe08a">+${fmtPct(bonusPct())} %</b>` : ''}</small><small>${stBadge}</small></div>
+        <div class="bi-main"><b>${def.name}</b><small><span class="dot ${on ? 'dot-open' : 'dot-closed'}"></span>${status} · ${DATA3D.hoursText(def)}</small><small>Netto (gns.): <b style="color:${avg >= 0 ? '#8ff0b5' : '#ff9aa8'}">${fmtSigned(avg)}/time</b>${def.id === 'lemonade' ? ` · 🍋 Salgsbonus <b style="color:#ffe08a">+${fmtPct(bonusPct())} %</b>` : ''}${def.id === 'carwash' ? ` · 🚗 <b style="color:#9adcff">$120 pr. bil</b>${carwashPolishAvailable() ? ' · 🧴 +20 % aktiv' : ''}` : ''}</small><small>${stBadge}</small></div>
         <div class="bi-side"><b style="color:#8ff0b5">EJET</b><small style="font-size:10px;color:#8fa3c8">${next && next.goal.biz === def.id ? 'Næste mål ✓' : ''}</small></div>
       </div>`;
     }
@@ -1080,7 +1159,12 @@ function phoneStockHTML() {
   const upCost = DATA3D.stockUpgradeCost(def, level);
   const supply = stockSupply(bizId); const critOut = missingCritical(bizId);
   const allAuto = def.items.every((it) => st.auto[it.id]); const anyAuto = def.items.some((it) => st.auto[it.id]);
+  const pcPolishId = def.perCar ? def.perCar.polish.itemId : '';
   let html = `<div class="ph-card"><h3>📦 Lager & indkøb</h3><p>Køb varer og forsyninger til hver virksomhed. Lagerkøb trækker penge fra kontoen med det samme, men tælles først som <b>vareforbrug</b>, når varerne bruges eller sælges. Levering sker med lastbil efter ${DATA3D.STOCK_DELIVERY_MINUTES} spilminutter – følg den i 3D-verdenen ved virksomhedens lagerområde.</p>${bizChipsHTML('data-sbiz-stock', bizId, (d) => { const c = stockStatusCounts(d); return c.red ? ' 🔴' + c.red : (c.yellow ? ' 🟡' + c.yellow : ''); })}</div>`;
+  if (def.perCar) {
+    const pc = def.perCar; const base = Math.round(pc.revenue * incomeBonus() * 100) / 100; const withP = Math.round(base * (1 + pc.bonus) * 100) / 100;
+    html += `<div class="ph-card cw-info"><h3>🚗 Sådan tjener bilvasken penge</h3><p>Biler kører selv ind gennem <b>porten</b> i facaden, bliver vasket i hallen og kører ud bagom. <b>Hver bil giver ${fmtMoney(base)}</b> – du skal ikke trykke på nogen knap.<br><b>Forbrug pr. bil:</b> 1 × Bilshampoo, 2 × Vand og 1 × Glasrens (alle $10/enhed = <b>${fmtMoney(40)}</b>).<br><b>Valgfrit polermiddel:</b> Har du Polermiddel på lager, bruges 1 stk. pr. bil, og bilen giver <b>+20 %</b> (${fmtMoney(withP)}). Polermiddel har auto-genbestilling slået fra fra start, så du selv vælger, om du vil købe det.<br><b>Medarbejdere:</b> Flere bilvaskere på vagt gør hver bil færdig hurtigere, og mere personale på vagt giver flere biler i timen.</p></div>`;
+  }
   // oversigt
   html += `<div class="staff-biz"><div class="staff-biz-head">
       <span class="sb-ico">${def.icon}</span>
@@ -1092,8 +1176,8 @@ function phoneStockHTML() {
       <div class="ss-box"><span>Lagerudgifter (købt ind)</span><b>${fmtMoney(S.stats.invPurchases || 0)}</b><small>heraf auto-bestillinger: ${S.stats.autoOrders || 0} · manuelle: ${S.stats.ordersPlaced || 0}</small></div>
       <div class="ss-box"><span>Vareforbrug (brugt/solgt)</span><b>${fmtMoney(S.stats.cogsTotal || 0)}</b><small>registreres som udgift, når varerne bruges – ikke ved køb</small></div>
     </div>`;
-  if (critOut.length) html += `<div class="stock-alert red">🚨 <b>Udsolgt af nødvendige varer:</b> ${critOut.map((it) => htmlEsc(it.name)).join(', ')}. ${supply <= 0 ? 'Driften og manuelt arbejde er <b>stoppet</b>, indtil du bestiller mere.' : 'Driften kører kun på ' + Math.round(supply * 100) + ' % kapacitet.'}</div>`;
-  else if (supply < 0.999) html += `<div class="stock-alert yellow">⚠️ Nogle nødvendige varer er udsolgt – driften kører på ${Math.round(supply * 100)} % kapacitet.</div>`;
+  if (critOut.length) html += `<div class="stock-alert red">🚨 <b>Udsolgt af nødvendige varer:</b> ${critOut.map((it) => htmlEsc(it.name)).join(', ')}. ${def.perCar ? 'Bilvasken holder pause og tager ikke imod biler, før du bestiller mere.' : (supply <= 0 ? 'Driften og manuelt arbejde er <b>stoppet</b>, indtil du bestiller mere.' : 'Driften kører kun på ' + Math.round(supply * 100) + ' % kapacitet.')}</div>`;
+  else if (supply < 0.999) html += `<div class="stock-alert yellow">⚠️ Nogle nødvendige varer er udsolgt – ${def.perCar ? 'bilvasken venter på nye leverancer.' : 'driften kører på ' + Math.round(supply * 100) + ' % kapacitet.'}</div>`;
   html += `<div class="emp-quick" style="margin-top:8px">
       <button type="button" class="mini-btn promote" data-upgrade="${bizId}" ${upCost == null ? 'disabled' : ''} title="${upCost == null ? 'Maksimal lagerkapacitet nået' : 'Øg lagerkapaciteten med 25 %'}">${upCost == null ? '🏗️ Lager: maks. niveau ' + level + '/' + def.stockUpgradeMax : '🏗️ Opgrader lager (+25 %) – ' + fmtMoney(upCost)}</button>
       <span style="font-size:10.5px;color:#9aabd0">Niveau ${level}/${def.stockUpgradeMax} · +25 % kapacitet pr. niveau</span>
@@ -1114,12 +1198,12 @@ function phoneStockHTML() {
     html += `</div>`;
   }
   // varer
-  html += `<div class="ph-card" style="margin-top:8px"><h3>📋 Varer på lageret</h3><p style="margin:0 0 6px">Forbrug er angivet pr. aktiv time ved efterspørgsel 1,0 og fuld bemanding – det varierer med tidspunkt, bemanding og salgsbonus. Vælg antal (10, 25, 50, 100 eller selvvalgt) for at bestille.</p>`;
+  html += `<div class="ph-card" style="margin-top:8px"><h3>📋 Varer på lageret</h3><p style="margin:0 0 6px">${def.perCar ? 'Forbrug er angivet <b>pr. bil</b>, der kører gennem porten. Vælg antal (10, 25, 50, 100 eller selvvalgt) for at bestille.' : 'Forbrug er angivet pr. aktiv time ved efterspørgsel 1,0 og fuld bemanding – det varierer med tidspunkt, bemanding og salgsbonus. Vælg antal (10, 25, 50, 100 eller selvvalgt) for at bestille.'}</p>`;
   let lastStatus = '';
   for (const it of def.items) {
     const q = Math.max(0, st.items[it.id] || 0); const pq = pendingQty(bizId, it.id); const status = itemStatusOf(it, q);
     const label = { green: 'God beholdning', yellow: 'Lavt lager', red: 'Næsten tom', out: 'Ikke på lager' }[status];
-    const fillPct = Math.min(100, Math.round(q / Math.max(1, it.start * 1.3) * 100));
+    const fillPct = Math.min(100, Math.round(q / Math.max(1, it.start > 0 ? it.start * 1.3 : it.reorder * 2.5) * 100));
     const auto = !!st.auto[it.id]; const free = stockFree(bizId);
     const btns = [10, 25, 50, 100].map((n) => {
       const costN = Math.round(it.cost * n * 100) / 100;
@@ -1128,9 +1212,9 @@ function phoneStockHTML() {
       return `<button type="button" class="qty-btn" data-order="${bizId}|${it.id}|${n}" ${(noRoom || noCash) ? 'disabled' : ''} title="Bestil ${n} × ${htmlEsc(it.name)} – ${fmtMoney(costN)}${why}">${n}</button>`;
     }).join('');
     html += `<div class="stock-row st-${status}">
-      <div class="sr-head"><span class="stock-dot"></span><b>${htmlEsc(it.name)}</b>${it.critical ? '<em class="crit-badge" title="Nødvendig vare – udsolgt stopper eller begrænser driften">⭐ nødvendig</em>' : ''}<span class="sr-status">${label}</span></div>
+      <div class="sr-head"><span class="stock-dot"></span><b>${htmlEsc(it.name)}</b>${it.critical ? '<em class="crit-badge" title="Nødvendig vare – udsolgt stopper bilvasken">⭐ nødvendig</em>' : ''}${(def.perCar && it.id === pcPolishId) ? '<em class="crit-badge" style="background:rgba(74,222,128,.14);color:#8ff0b5;border-color:rgba(74,222,128,.35)" title="Valgfri: giver +20 % pr. bil, så længe beholdningen rækker">🧴 +20 % pr. bil · valgfri</em>' : ''}<span class="sr-status">${label}</span></div>
       <div class="sr-bar"><i style="width:${fillPct}%"></i></div>
-      <div class="sr-info"><span>Beholdning <b>${fmtQty(q)}</b>${pq > 0 ? ' <em style="color:#ffcf5c">(+' + fmtQty(pq) + ' på vej)</em>' : ''}</span><span>Pris <b>${fmtMoney(it.cost)}</b>/enh.</span><span>Forbrug <b>${fmtQty(it.use)}</b>/time</span><span>Genbestil ved <b>${fmtQty(it.reorder)}</b></span></div>
+      <div class="sr-info"><span>Beholdning <b>${fmtQty(q)}</b>${pq > 0 ? ' <em style="color:#ffcf5c">(+' + fmtQty(pq) + ' på vej)</em>' : ''}</span><span>Pris <b>${fmtMoney(it.cost)}</b>/enh.</span>${def.perCar ? (it.id === pcPolishId ? '<span>Forbrug <b>1</b> pr. bil (kun når på lager)</span>' : `<span>Forbrug <b>${def.perCar.needs[it.id] || 0}</b> pr. bil</span>`) : `<span>Forbrug <b>${fmtQty(it.use)}</b>/time</span>`}<span>Genbestil ved <b>${fmtQty(it.reorder)}</b></span></div>
       <div class="sr-actions">
         <button type="button" class="auto-btn ${auto ? 'on' : ''}" data-auto="${bizId}|${it.id}" title="Auto-genbestilling: bestiller automatisk ${it.autoQty} stk., når beholdningen er ≤ ${it.reorder}">${auto ? '🔄 Auto: TIL' : '⏸ Auto: FRA'}</button>
         <span class="qty-label">Bestil:</span>${btns}
@@ -1358,6 +1442,7 @@ function showHelpModal() {
       <li><span>🚪</span><div><b>Interager med E:</b> Åbn og luk døre, køb virksomheder ved døren, betjen kassen/computeren/maskinen ved den gyldne ring, og tal med medarbejdere og kunder.</div></li>
       <li><span>🍋</span><div><b>Lemonadeboden:</b> Stil dig bag disken og tryk <b>E</b>, når en kunde står foran – eller gå rundt og find den gyldne ring i dine andre virksomheder og arbejd selv, indtil du har personale.<br><b>Salgsbonus:</b> Hvert lemonade, du selv sælger, øger din indkomst med <b>+2 %</b> – for altid! Bonussen lægges sammen (10 salg = +20 %, 50 salg = +100 %) og gælder både salg, automatisk omsætning og manuelt arbejde i alle virksomheder.</div></li>
       <li><span>📱</span><div><b>Telefonen (P):</b> Køb nye virksomheder, administrer medarbejdere og lager, se milepæle og overblik.</div></li>
+      <li><span>🚗</span><div><b>Bilvask (drive-in):</b> Biler kører selv ind gennem <b>porten</b> i facaden, vaskes i hallen og kører ud bagom. <b>Hver bil giver $120</b> – du skal ikke trykke på nogen knap. Der bruges 1 Bilshampoo, 2 Vand og 1 Glasrens pr. bil (alle $10/enhed). Køber du <b>Polermiddel</b> (valgfrit), bruges 1 pr. bil, og bilen giver <b>+20 %</b> ($144), så længe der er polermiddel på lager. Flere bilvaskere på vagt gør bilen færdig hurtigere, og mere personale på vagt giver flere biler i timen.</div></li>
       <li><span>👥</span><div><b>Medarbejdere (låses op ved køb af Bilvask):</b> Under <b>Personale</b> ansætter og fyrer du medarbejdere pr. virksomhed. Hver medarbejder har navn, rolle, løn, produktivitet, erfaring, opgave og arbejdstid. Du kan forfremme til <b>Erfaren</b> og <b>Leder</b>. Lønnen trækkes kun for medarbejdere på vagt, mens virksomheden har åbent – og kun medarbejdere på vagt tæller med i bemandingen.</div></li>
       <li><span>📦</span><div><b>Lager & indkøb:</b> Hver virksomhed har sit eget lager med varer, kapacitet, indkøbspriser og forbrug. Bestil 10, 25, 50, 100 eller et selvvalgt antal under <b>📦 Lager</b>. Leverancer ankommer med lastbil efter ${DATA3D.STOCK_DELIVERY_MINUTES} spilminutter og aflæsses ved virksomhedens <b>LAGER</b>-område. Grøn = god beholdning, gul = lavt lager, rød = næsten tom, grå = udsolgt. Udsolgte nødvendige varer (⭐) stopper eller begrænser driften. Slå <b>auto-genbestilling</b> til/fra pr. vare, og opgrader lageret for +25 % kapacitet. Lagerkøb er penge bundet i beholdning – først når varerne bruges/sælges, registreres de som <b>vareforbrug</b> (udgift).</div></li>
       <li><span>🕗</span><div><b>Tid:</b> 1 spilledag = 20 min, 1 spiltime = 50 sek. Forretningerne har åbningstider og svingende efterspørgsel – natten er stille, men faste udgifter løber stadig.</div></li>
@@ -1421,7 +1506,7 @@ function beginNewGame(fromContinueState) {
 W3D.hooks = {
   horn: (v) => sfx.horn(v),
   getWorkPrompt: (id) => {
-    const S = GAME.state; const def = DATA3D.byId[id]; if (!S.owned[id]) return null;
+    const S = GAME.state; const def = DATA3D.byId[id]; if (!S.owned[id] || def.noManual) return null;
     const hour = dayInfo(S.totalMinutes).hour;
     if (!DATA3D.isOpenAt(def, hour)) { const w = DATA3D.nextOpenHours(def, hour); return { text: `Lukket – åbner om ${w} time${w === 1 ? '' : 'r'} (kl. ${fmtHM((hour + w) % 24, 0)})`, enabled: false }; }
     const missing = missingCritical(id);
@@ -1437,6 +1522,36 @@ W3D.hooks = {
   doManualWork: (id) => manualWork(id),
   onDeliveryComplete: (bizId, orderId) => { if (completeOrder(bizId, orderId)) { updateHUD(); if (GAME.phoneOpen && GAME.app === 'stock') renderPhone(); } },
   getStockFill: (bizId) => stockFill(bizId),
+  // ---- Bilvask: en bil er kørt ind i hallen og starter vasken (varer trækkes, beløb beregnes) ----
+  carwashStart: () => {
+    const S = GAME.state; const def = DATA3D.byId.carwash; const pc = def.perCar; const st = stockOf('carwash');
+    if (!S.owned.carwash) return { ok: false };
+    for (const iid in pc.needs) if ((st.items[iid] || 0) + 1e-9 < pc.needs[iid]) return { ok: false };
+    let cogs = 0;
+    for (const iid in pc.needs) { st.items[iid] = Math.max(0, (st.items[iid] || 0) - pc.needs[iid]); cogs += pc.needs[iid] * def.items.find((it) => it.id === iid).cost; }
+    const usePolish = (st.items[pc.polish.itemId] || 0) + 1e-9 >= pc.polish.qty;
+    if (usePolish) { st.items[pc.polish.itemId] = Math.max(0, st.items[pc.polish.itemId] - pc.polish.qty); cogs += pc.polish.qty * def.items.find((it) => it.id === pc.polish.itemId).cost; }
+    const base = Math.round(pc.revenue * incomeBonus() * 100) / 100;
+    const bonusAmt = usePolish ? Math.round(base * pc.bonus * 100) / 100 : 0;
+    const payout = Math.round((base + bonusAmt) * 100) / 100;
+    if (W3D.refreshStockVisual) W3D.refreshStockVisual('carwash');
+    return { ok: true, payout, cogs: Math.round(cogs * 100) / 100, usePolish, base, bonusAmt };
+  },
+  // ---- Bilvask: bilen er færdigvasket og kører ud – pengene føres ind ----
+  carwashComplete: (info) => {
+    const S = GAME.state; if (!info || !info.ok) return;
+    const payout = info.payout, cogs = info.cogs;
+    S.bank += payout - cogs; S.totalEarned += payout;
+    S.stats.cogsTotal = (S.stats.cogsTotal || 0) + cogs;
+    S.stats.carwashCars = (S.stats.carwashCars || 0) + 1;
+    const hl = GAME.hourLedger.carwash || (GAME.hourLedger.carwash = { rev: 0, exp: 0, net: 0, openHours: 0, cogs: 0, wages: 0, purchases: 0 });
+    hl.rev += payout; hl.cogs = (hl.cogs || 0) + cogs; hl.exp += cogs; hl.net += payout - cogs;
+    floatText('+' + fmtMoney(payout) + (info.usePolish ? ' 🧴 +20 %' : ''), 'blue', 0);
+    floatText(info.usePolish ? 'Polermiddel-bonus +' + fmtMoney(info.bonusAmt) + ' · bil nr. ' + S.stats.carwashCars : 'Bilvask betalt · bil nr. ' + S.stats.carwashCars, 'green', 0);
+    sfx.cash();
+    HUD.dirty = true; updateHUD();
+    if (GAME.phoneOpen && GAME.app === 'stock') renderPhone();
+  },
   tryBuy: (id) => {
     const S = GAME.state; const def = DATA3D.byId[id];
     if (S.owned[id]) return;

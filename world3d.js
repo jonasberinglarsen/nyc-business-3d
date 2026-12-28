@@ -479,15 +479,17 @@ async function buildPlayableBuildings(step) {
       if (spec.id === 'tech' || spec.id === 'office' || spec.id === 'bank') { const ah = spec.id === 'tech' ? 12 : 7; const ant = new T.Mesh(new T.CylinderGeometry(0.1, 0.22, ah, 6), M('#5b636e')); ant.position.set(c.x, towerH + GROUND + ah / 2 + 0.4, c.z); scene.add(ant); const bc = new T.Mesh(new T.SphereGeometry(0.22, 8, 6), MB('#ff4040')); bc.position.set(c.x, towerH + GROUND + ah + 0.5, c.z); scene.add(bc); }
     }
     // roof slab closing top of interior (visible from above only) - skip
-    // work station interactable at counterFront
-    const wi = b.workSpots && b.workSpots.counterFront ? b.workSpots.counterFront : { x: 0, z: 2.2, rot: 0 };
-    const wr = new T.Group(); const ringM = MB('#ffd45e', { transparent: true, opacity: 0.85 }); const ring = new T.Mesh(new T.TorusGeometry(0.55, 0.035, 6, 24), ringM); ring.rotation.x = Math.PI / 2; ring.position.y = 0.035; wr.add(ring); wr.position.set(wi.x, 0, wi.z); b.interior.add(wr);
-    b.workRing = { group: wr, mat: ringM, x: wi.x, z: wi.z };
-    b.workInteract = addInteractable({
-      building: b, lx: wi.x, ly: 1.15, lz: wi.z, radius: 2.7, tag: 'work',
-      prompt: function () { return W3D.hooks.getWorkPrompt ? W3D.hooks.getWorkPrompt(b.def.id) : null; },
-      action: function () { if (W3D.hooks.doManualWork) W3D.hooks.doManualWork(b.def.id); }
-    });
+    // work station interactable at counterFront (ikke for Bilvask – der tjener man penge pr. bil, ikke ved at trykke på en knap)
+    if (!def.noManual) {
+      const wi = b.workSpots && b.workSpots.counterFront ? b.workSpots.counterFront : { x: 0, z: 2.2, rot: 0 };
+      const wr = new T.Group(); const ringM = MB('#ffd45e', { transparent: true, opacity: 0.85 }); const ring = new T.Mesh(new T.TorusGeometry(0.55, 0.035, 6, 24), ringM); ring.rotation.x = Math.PI / 2; ring.position.y = 0.035; wr.add(ring); wr.position.set(wi.x, 0, wi.z); b.interior.add(wr);
+      b.workRing = { group: wr, mat: ringM, x: wi.x, z: wi.z };
+      b.workInteract = addInteractable({
+        building: b, lx: wi.x, ly: 1.15, lz: wi.z, radius: 2.7, tag: 'work',
+        prompt: function () { return W3D.hooks.getWorkPrompt ? W3D.hooks.getWorkPrompt(b.def.id) : null; },
+        action: function () { if (W3D.hooks.doManualWork) W3D.hooks.doManualWork(b.def.id); }
+      });
+    } else { b.workRing = null; b.workInteract = null; }
     W3D.buildings[def.id] = b; W3D.buildingList.push(b);
     await step(48 + W3D.buildingList.length * 2.7, 'Indretter ' + def.name + ' …');
   }
@@ -588,7 +590,8 @@ function buildStreetProps() {
     const puddleM = new T.MeshStandardMaterial({ color: '#3f7ea8', roughness: 0.1, metalness: 0.5, transparent: true, opacity: 0.45 });
     for (const [px, pz, r] of [[gx - 3, -10.5, 1.8], [gx + 1, -9.8, 1.3], [gx + 3.5, -11.4, 1.6]]) { const pd = new T.Mesh(new T.CircleGeometry(1, 18), puddleM); pd.rotation.x = -Math.PI / 2; pd.scale.set(r, r * 0.55, 1); pd.position.set(px, GROUND + 0.022, pz); scene.add(pd); }
     // bollards in front of garage
-    for (const bx of [gx - 4.6, gx - 1.6, gx + 1.6, gx + 4.6]) { const bo = new T.Mesh(new T.CylinderGeometry(0.12, 0.14, 0.75, 10), M('#f59e0b', { roughness: 0.5 })); bo.position.set(bx, GROUND + 0.375, -9.6); scene.add(bo); addCollider(bx - 0.16, bx + 0.16, -9.76, -9.44, { tag: 'prop' }); }
+    // pullerter placeret uden for kørebanen ind til porten (banen ligger omkring gx+0,65)
+    for (const bx of [gx - 5.0, gx - 2.5, gx + 3.5, gx + 5.2]) { const bo = new T.Mesh(new T.CylinderGeometry(0.12, 0.14, 0.75, 10), M('#f59e0b', { roughness: 0.5 })); bo.position.set(bx, GROUND + 0.375, -9.6); scene.add(bo); addCollider(bx - 0.16, bx + 0.16, -9.76, -9.44, { tag: 'prop' }); }
   }
   // Factory exterior: loading dock edge / bollards / barrels near door
   for (const bx of [-21.2, -18.6, -13.4, -10.8]) { const bo = new T.Mesh(new T.CylinderGeometry(0.13, 0.15, 0.8, 10), M('#f59e0b', { roughness: 0.5 })); bo.position.set(bx, GROUND + 0.4, -9.75); scene.add(bo); addCollider(bx - 0.18, bx + 0.18, -9.93, -9.57, { tag: 'prop' }); }
@@ -1389,6 +1392,105 @@ function updateDeliveries(dt, t) {
   }
 }
 
+/* ============================== BILVASK: DRIVE-IN ===================== */
+// Biler kører selv ind gennem frontporten, vaskes i båsen (vand + skum) og kører ud bagom.
+// Betalingen sker pr. bil via W3D.hooks.carwashStart / carwashComplete (game3d).
+W3D.carwashState = { car: null, state: 'idle', timer: 2.2, pending: null, washT: 0 };
+function cwSetGate(gate, target, dt) {
+  if (!gate) return;
+  gate.target = target;
+  gate.open += (gate.target - gate.open) * Math.min(1, dt * 7.5);
+  if (Math.abs(gate.target - gate.open) < 0.004) gate.open = gate.target;
+  gate.panel.position.y = gate.open * gate.lift;
+  if (gate.collider) gate.collider.off = gate.open > 0.55;
+}
+function cwPickCar() {
+  const types = [['sedan', '#c9ced8'], ['sedan', '#b91c1c'], ['sedan', '#1d4ed8'], ['suv', '#334155'], ['taxi', '#ffd23f'], ['suv', '#0f766e'], ['sedan', '#e5e7eb'], ['taxi', '#ffd23f'], ['sedan', '#a16207'], ['van', '#cbd5e1']];
+  const t = types[Math.floor(Math.random() * types.length)];
+  return mkVehicle(t[0], t[1]);
+}
+W3D.resetCarwash = function () {
+  const b = W3D.buildings.carwash; const cw = W3D.carwashState; if (!b) return;
+  if (cw.car) { b.interior.remove(cw.car.mesh); cw.car = null; }
+  cw.state = 'idle'; cw.timer = 2.2; cw.pending = null; cw.washT = 0;
+  if (b.portGate) { b.portGate.target = 0; b.portGate.open = 0; b.portGate.panel.position.y = 0; if (b.portGate.collider) b.portGate.collider.off = false; }
+  if (b.rearGate) { b.rearGate.target = 0; b.rearGate.open = 0; b.rearGate.panel.position.y = 0; if (b.rearGate.collider) b.rearGate.collider.off = false; }
+  if (b.washFx) b.washFx.group.visible = false;
+};
+W3D.updateCarwash = function (dt, t, ctx) {
+  const b = W3D.buildings.carwash; if (!b || !b.portGate) return;
+  const cw = W3D.carwashState; const info = ctx.carwash || { owned: false, open: false, canWash: false, interval: 999, washTime: 7, polish: false };
+  const lane = b.carwashLane; const fx = b.washFx;
+  cwSetGate(b.portGate, b.portGate.target, dt);
+  cwSetGate(b.rearGate, b.rearGate.target, dt);
+  if (!info.owned) {
+    if (cw.car) { b.interior.remove(cw.car.mesh); cw.car = null; }
+    cw.state = 'idle'; b.portGate.target = 0; b.rearGate.target = 0; if (fx) fx.group.visible = false;
+    return;
+  }
+  cw.timer -= dt;
+  const car = cw.car;
+  if (cw.state === 'idle' || !car) {
+    if (fx) fx.group.visible = false;
+    if (!info.open) { if (cw.timer < 1.4) cw.timer = 1.4; return; }        // lukket: vent til åbningstid
+    if (!info.canWash) { if (cw.timer < 1.0) cw.timer = 1.0; return; }      // ingen varer → ingen biler
+    if (cw.timer > 0) return;
+    // åbn frontporten og send en bil ind
+    const mesh = cwPickCar(); mesh.rotation.y = -Math.PI / 2; mesh.position.set(lane.x, 0.02, lane.startZ); b.interior.add(mesh);
+    cw.car = { mesh, z: lane.startZ, pending: null }; cw.state = 'arriving'; b.portGate.target = 1;
+    cw.timer = Math.max(3.5, (info.interval || 12) * (0.85 + Math.random() * 0.3));
+    return;
+  }
+  if (cw.state === 'arriving') {
+    b.portGate.target = 1;
+    car.z += 5.0 * dt; car.mesh.position.z = car.z; car.mesh.position.y = 0.02 + Math.abs(Math.sin(car.z * 2.6)) * 0.012;
+    if (car.z > 2.6) b.portGate.target = 0; // porten lukker bag bilen
+    if (car.z >= lane.bayZ) {
+      car.z = lane.bayZ; car.mesh.position.z = car.z; car.mesh.position.y = 0.02;
+      const res = W3D.hooks.carwashStart ? W3D.hooks.carwashStart() : { ok: false };
+      if (!res || !res.ok) {
+        // varerne slap op alligevel – bilen kører ud igen uden betaling
+        cw.state = 'leave-empty'; b.portGate.target = 1;
+        if (W3D.hooks.horn) W3D.hooks.horn(0.35);
+      } else {
+        cw.state = 'washing'; cw.washT = Math.max(3.5, info.washTime || 6.5); cw.pending = res;
+        if (fx) fx.group.visible = true;
+      }
+    }
+    return;
+  }
+  if (cw.state === 'washing') {
+    cw.washT -= dt;
+    car.mesh.position.y = 0.02 + Math.sin(t * 26) * 0.012;
+    car.mesh.rotation.z = Math.sin(t * 19) * 0.012;
+    if (fx) {
+      fx.group.visible = true;
+      fx.jets.forEach((j, i) => { const k = 0.75 + 0.35 * Math.sin(t * 28 + i * 1.7); j.scale.set(1, k, 1); j.material.opacity = 0.3 + 0.18 * Math.sin(t * 21 + i); });
+      fx.bubbles.forEach((bb, i) => { bb.position.y = 0.45 + ((i * 0.23 + t * 0.9) % 1.7); bb.scale.setScalar(0.8 + 0.35 * Math.sin(t * 9 + i)); });
+    }
+    if (cw.washT <= 0) {
+      if (fx) fx.group.visible = false;
+      car.mesh.rotation.z = 0; car.mesh.position.y = 0.02;
+      if (W3D.hooks.carwashComplete && cw.pending) W3D.hooks.carwashComplete(cw.pending);
+      cw.pending = null; cw.state = 'leaving'; b.rearGate.target = 1; b.portGate.target = 0;
+    }
+    return;
+  }
+  if (cw.state === 'leave-empty') {
+    // bil uden vask (varer slap op): kører ud gennem frontporten igen
+    car.z -= 5.0 * dt; car.mesh.position.z = car.z;
+    b.portGate.target = car.z > -3.5 ? 1 : 0; b.rearGate.target = 0;
+    if (car.z < lane.startZ - 2) { b.interior.remove(car.mesh); cw.car = null; cw.state = 'idle'; }
+    return;
+  }
+  if (cw.state === 'leaving') {
+    car.z += 5.2 * dt; car.mesh.position.z = car.z; car.mesh.position.y = 0.02 + Math.abs(Math.sin(car.z * 2.6)) * 0.01;
+    b.rearGate.target = 1; b.portGate.target = 0;
+    if (car.z > 15.6) b.rearGate.target = 0;
+    if (car.z > lane.exitZ) { b.interior.remove(car.mesh); cw.car = null; cw.state = 'idle'; }
+  }
+};
+
 /* ============================== WORLD UPDATE ========================== */
 W3D.update = function (dt, t, hm) {
   const ctx = W3D.ctx || { player: { x: 0, y: 0, z: 0 }, unlocked: false, owned: {}, open: {}, staff: {}, capacity: {} };
@@ -1397,5 +1499,6 @@ W3D.update = function (dt, t, hm) {
   W3D.updatePeds(dt, t, ctx);
   W3D.updateLemonade(dt, t, ctx);
   W3D.updateInteriors(dt, t, ctx);
+  W3D.updateCarwash(dt, t, ctx);
   updateDeliveries(dt, t);
 };

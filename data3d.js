@@ -21,8 +21,8 @@
   // uni: shirt, pants, hat, accent, workStyle (ws), pauseAnimation (valgfri), walkAnimation (valgfri)
   function U(shirt, pants, hat, accent, ws, pause, walk) { return { shirt, pants, hat: hat || null, accent: accent || null, ws: ws || 'stand', pause: pause || null, walk: walk || null }; }
   function R(id, name, need, wage, weight, task, uni, mgr) { return { id, name, need, max: need * 2, wage, weight, task, uni, mgr: !!mgr }; }
-  // I(navn, indkøbspris pr. enhed, forbrug pr. aktiv time ved efterspørgsel 1,0, kritisk?)
-  function I(name, cost, use, critical) { return { name, cost, use, critical: !!critical }; }
+  // I(navn, indkøbspris pr. enhed, forbrug pr. aktiv time ved efterspørgsel 1,0, kritisk?, ekstra: {startQty, autoQty, autoDefault, reorder, red})
+  function I(name, cost, use, critical, extra) { return Object.assign({ name, cost, use, critical: !!critical }, extra || {}); }
 
   const BIZ_RAW = [
     {
@@ -43,20 +43,26 @@
     },
     {
       id: 'carwash', name: 'Bilvask', short: 'Bilvask', icon: '🚗', color: '#38bdf8',
-      tag: 'Vaskehal med garageporte', price: 2500, manualName: 'Vask bil', manualIcon: '🫧',
-      desc: 'En travl bilvask med vaskehaller, højtryksspulere og støvsugerområde. Købet låser medarbejdersystemet op!',
+      tag: 'Drive-in vaskehal med port', price: 2500, manualName: 'Vask bil', manualIcon: '🫧',
+      desc: 'En drive-in bilvask med garageport: bilerne kører selv ind, bliver vasket og kører ud igen. Du får $120 pr. bil – og +20 %, hvis der er polermiddel på lager. Købet låser medarbejdersystemet op!',
       revenue: 180, expenses: 110, varRate: 0.15,
+      noManual: true, fixedCost: 30, stockCapBase: 150, baseCarsPerHour: 4.0,
+      // Per-bil model: hver vasket bil giver $120. Forbrug pr. bil: 1 Bilshampoo, 2 Vand, 1 Glasrens (alle $10/enhed).
+      // Polermiddel er valgfrit: 1 stk. pr. bil → +20 % ($24 ekstra) så længe der er polermiddel på lager.
+      perCar: { revenue: 120, bonus: 0.2, needs: { i0: 1, i1: 2, i2: 1 }, polish: { itemId: 'i3', qty: 1 } },
       demand: dmap({ 7: 0.5, 8: 0.8, 9: 1.0, 10: 1.1, 11: 1.2, 12: 1.2, 13: 1.2, 14: 1.2, 15: 1.2, 16: 1.3, 17: 1.3, 18: 1.1, 19: 0.8, 20: 0.5 }),
       roles: [
-        R('washer', 'Bilvasker', 2, 15, 32, 'Vasker bilerne med højtryksspuler og svamp i vaskehallen.', U('#1f6fa8', '#1e293b', 'cap', '#38bdf8', 'patrol', 'spray')),
+        R('washer', 'Bilvasker', 2, 15, 32, 'Vasker og skyller bilerne i vaskehallen, når de kører ind gennem porten.', U('#1f6fa8', '#1e293b', 'cap', '#38bdf8', 'patrol', 'spray')),
         R('interior', 'Medarbejder til indvendig rengøring', 1, 13, 18, 'Støvsuger og rengør bilernes kabine indvendigt.', U('#256b8f', '#1e293b', 'cap', '#9adcff', 'clean')),
         R('cashier', 'Kassemedarbejder', 1, 14, 15, 'Tager imod betaling og hjælper kunder i receptionen.', U('#f1f5ff', '#1f2937', 'visor', '#38bdf8', 'counter')),
-        R('maintenance', 'Vedligeholdelsesmedarbejder', 1, 19, 15, 'Kontrollerer maskiner, pumper og udstyr i vaskehallen.', U('#475569', '#1e293b', 'hardhat', '#f59e0b', 'patrol', 'spark')),
+        R('maintenance', 'Vedligeholdelsesmedarbejder', 1, 19, 15, 'Kontrollerer porten, maskiner, pumper og udstyr i vaskehallen.', U('#475569', '#1e293b', 'hardhat', '#f59e0b', 'patrol', 'spark')),
         R('manager', 'Bilvaskechef', 1, 34, 20, 'Står for den daglige drift, bemanding og kvalitet i bilvasken.', U('#0f3b5c', '#111827', 'hardhat', '#ffcf5c', 'manage'), true)
       ],
       items: [
-        I('Bilshampoo', 6, 1.6, true), I('Aktivt skum', 7, 1.2), I('Fælgrens', 8, 0.5), I('Glasrens', 5, 0.5), I('Interiørrens', 6, 0.5, true),
-        I('Dækglans', 7, 0.3), I('Mikrofiberklude', 3, 0.6), I('Støvsugerposer', 2.5, 0.6), I('Bilvoks', 10, 0.5), I('Vand', 0.05, 20, true)
+        I('Bilshampoo', 10, 0, true, { startQty: 20, autoQty: 25, reorder: 8, red: 3 }),
+        I('Vand', 10, 0, true, { startQty: 40, autoQty: 50, reorder: 16, red: 6 }),
+        I('Glasrens', 10, 0, true, { startQty: 20, autoQty: 25, reorder: 8, red: 3 }),
+        I('Polermiddel', 15, 0, false, { startQty: 0, autoDefault: false, autoQty: 25, reorder: 5, red: 2 })
       ],
       upgradeCost: 500
     },
@@ -288,21 +294,25 @@
     def.roles.forEach((r) => { r.share = r.weight / wsum; r.max = r.need * 2; });
     // ---- lager / indkøb ----
     def.items = (raw.items || []).map((it, i) => {
-      const start = Math.max(10, Math.ceil(it.use * 12));
+      const start = it.startQty != null ? it.startQty : Math.max(10, Math.ceil(it.use * 12));
       return {
         id: 'i' + i, name: it.name, cost: it.cost, use: it.use, critical: !!it.critical,
-        start, reorder: Math.max(8, Math.round(start * 0.4)), red: Math.max(3, Math.round(start * 0.15)),
-        autoQty: Math.min(100, Math.max(10, Math.ceil(start / 25) * 25))
+        start,
+        reorder: it.reorder != null ? it.reorder : Math.max(8, Math.round(start * 0.4)),
+        red: it.red != null ? it.red : Math.max(3, Math.round(start * 0.15)),
+        autoQty: it.autoQty != null ? it.autoQty : Math.min(100, Math.max(10, Math.ceil(start / 25) * 25)),
+        autoDefault: it.autoDefault !== false
       };
     });
     def.cogsRef = r2(def.items.reduce((a, it) => a + it.cost * it.use, 0));           // vareforbrug pr. aktiv time ved kapacitet 1,0
     def.stockStartTotal = def.items.reduce((a, it) => a + it.start, 0);
-    def.stockCapBase = Math.ceil((def.stockStartTotal * 1.45 + 10) / 10) * 10;        // lagerkapacitet i enheder (niveau 0)
+    def.stockCapBase = raw.stockCapBase || Math.ceil((def.stockStartTotal * 1.45 + 10) / 10) * 10; // lagerkapacitet i enheder (niveau 0)
     def.stockUpgradeCost = raw.upgradeCost || 500;
     def.stockUpgradeMax = STOCK_UPGRADE_MAX;
     // Faste udgifter afstemmes så de samlede udgifter ved basisbemanding er uændrede:
     // løn (gns.) + vareforbrug (gns.) + faste udgifter = def.expenses
-    def.fixed = r2(def.expenses - def.baseWages * (def.openHoursBase / 24) - def.cogsRef);
+    // (virksomheder med per-bil-model, fx Bilvask, kan angive fixedCost direkte)
+    def.fixed = raw.fixedCost != null ? raw.fixedCost : r2(def.expenses - def.baseWages * (def.openHoursBase / 24) - def.cogsRef);
     if (def.fixed < 0) { def.fixed = 0; }
     byId[def.id] = def;
     return def;
@@ -411,7 +421,7 @@
   }
   function stockDefaults(def) {
     const items = {}, auto = {};
-    for (const it of def.items) { items[it.id] = it.start; auto[it.id] = true; }
+    for (const it of def.items) { items[it.id] = it.start; auto[it.id] = it.autoDefault !== false; }
     return { level: 0, items, auto };
   }
   function stockCogsBase(def) { return def.cogsRef; }

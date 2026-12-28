@@ -45,7 +45,7 @@ Spillet er en **ny, selvstændig 3D-version** i sin egen mappe (`nyc-business-3d
 | Virksomhed | Pris | Åbningstid | Roller | Varer |
 |---|---:|---|---:|---:|
 | 🍋 Lemonadebod | $0 | 08–20 | 2 | 9 |
-| 🚗 Bilvask | $2.500 | 07–21 | 5 | 10 |
+| 🚗 Bilvask | $2.500 | 07–21 | 5 | 4 (3 + valgfrit polermiddel) |
 | 🍕 Pizzeria | $12.000 | 11–23 | 5 | 14 |
 | 🛒 Lille supermarked | $35.000 | 07–22 | 5 | 9 |
 | ⛽ Benzinstation | $85.000 | 00–24 | 5 | 9 |
@@ -65,7 +65,7 @@ Spillet er en **ny, selvstændig 3D-version** i sin egen mappe (`nyc-business-3d
 - **🍋 Salgsbonus:** Hvert lemonade, du **selv sælger** bag boden, øger **al din indkomst permanent med +2 %** (lægges sammen: 50 salg = +100 % = 2×). Gælder manuelt salg/arbejde, automatisk omsætning og passiv indtjening i alle virksomheder – ikke løn eller faste udgifter.
 - **Før medarbejdersystemet er låst op:** du tjener penge ved at **arbejde selv**:
   - Stå bag lemonadeboden og tryk **E**, når en kunde står ved disken.
-  - I dine øvrige virksomheder viser en **gylden ring** ved disken/maskinen, hvor du kan arbejde med **E** (én aktion giver 30 spilminutters omsætning × salgsbonus og bruger lidt varer).
+  - I dine øvrige virksomheder (undtagen Bilvask) viser en **gylden ring** ved disken/maskinen, hvor du kan arbejde med **E** (én aktion giver 30 spilminutters omsætning × salgsbonus og bruger lidt varer).
   - Ubemandede, åbne virksomheder giver en lille passiv indtjening (15 %), så du aldrig står helt stille.
 - **Medarbejdersystemet låses op permanent, når du køber Bilvask (virksomhed nr. 2) for $2.500.**
 - **Telefonen (P) → 🏢 Virksomheder:** køb nye forretninger (eller gå hen til døren og tryk E). Du kan kun købe, hvis du har råd.
@@ -122,9 +122,22 @@ Vælg virksomhed via knapperne øverst. Her kan du:
 
 ---
 
+## 🚗 Bilvask – drive-in, port og betaling pr. bil
+
+Bilvasken er bygget om, så den ikke længere giver penge ved at trykke på en knap:
+
+- **Port i facaden:** Bilvasken har fået en rigtig **drive-in-port** med et rullende gitter (og en bagudkørsel med gitter bagerst i hallen). Den gamle indgangsdør er flyttet til venstre side, så man kan gå ind i receptionen som normalt.
+- **Bilerne kommer af sig selv:** I åbningstiden (07–21) kører en bil hen til porten, porten åbner, bilen kører ind i vaskehallen, bliver vasket (børsterne kører, vandstråler og skum sprøjter), og bagporten åbner, så bilen kører ud bagom. Porten lukker bag bilen igen.
+- **$120 pr. bil:** Når bilen er færdigvasket og kører ud, føres **$120** ind på kontoen automatisk (med mindre salgsbonus fra lemonaderne). Der er **ingen gylden ring / intet E-knap** i bilvasken.
+- **Kun tre faste varer:** Lageret i Bilvask har kun **Bilshampoo, Vand og Glasrens** – alle til **$10 pr. enhed**. Forbrug pr. bil: **1 Bilshampoo, 2 Vand og 1 Glasrens** (= $40). Er en af de tre udsolgt, holder bilvasken pause og tager ikke imod flere biler, indtil du bestiller mere.
+- **Valgfrit polermiddel (+20 %):** Du kan desuden købe **Polermiddel** ($15 pr. enhed). Det er helt frivilligt – men har du polermiddel på lager, bruges 1 stk. pr. bil, og bilen giver **+20 % = $144** i stedet for $120 (dvs. +$24 pr. bil). Polermiddel har **auto-genbestilling slået fra fra start**, så du selv vælger, om du vil købe det (du kan altid slå auto til/fra under 📦 Lager).
+- **Medarbejdere:** Flere **Bilvaskere på vagt** gør hver bil færdig hurtigere (kortere vasketid), og mere personale på vagt øger antallet af biler i timen (op til 1,5×). Uden personale kommer der færre biler (ca. 35 % fart). Løn og faste udgifter trækkes som normalt.
+- **Økonomi:** Lageret starter med 20 Bilshampoo, 40 Vand og 20 Glasrens samt 0 Polermiddel (kapacitet 150 enheder, kan opgraderes). Bilvasken har faste udgifter på $30/time. Ved offline-beregning og "skip nat" simuleres det forventede antal biler (inkl. forbrug og polermiddel-bonus), så bilvasken også tjener penge, mens du er væk.
+- **Se det i 3D:** Gå hen til Bilvask (nordside, lige over for lemonadeboden) og vent på en bil – eller kig ind i hallen gennem vinduet. Den faste blå udstillingsbil står i venstre bås; højre bås er den levende vaskebås.
+
 ## 📦 Lager & indkøb (Telefonen → 📦 Lager)
 
-Hver virksomhed har sit eget lager med de varer fra designdokumentet, der hører til virksomheden (9–22 varetyper pr. virksomhed – se `data3d.js`).
+Hver virksomhed har sit eget lager med de varer fra designdokumentet, der hører til virksomheden (4–22 varetyper pr. virksomhed – se `data3d.js`). Bortset fra Bilvask (se ovenfor) har hver virksomhed 9–22 varer med forbrug pr. aktiv time.
 
 ### Sådan bruger du menuen
 

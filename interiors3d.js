@@ -66,24 +66,61 @@ function buildShell(b, theme) {
   // interior walls
   g.add(box(0.24, H, D + 0.3, wallM, -hw - 0.12, H / 2, D / 2, false, true));
   g.add(box(0.24, H, D + 0.3, wallM, hw + 0.12, H / 2, D / 2, false, true));
-  g.add(box(W + 0.5, H, 0.24, wallM, 0, H / 2, D + 0.12, false, true));
+  // bagvæg – evt. med en udkørselsåbning (backOpening, fx bilvaskens gennemkørsel)
+  const bo = theme.backOpening;
+  const boL = bo ? [(-hw - 0.25), (bo.x - bo.w / 2)] : null, boR = bo ? [(bo.x + bo.w / 2), (hw + 0.25)] : null;
+  if (bo) {
+    g.add(box(boL[1] - boL[0], H, 0.24, wallM, (boL[0] + boL[1]) / 2, H / 2, D + 0.12, false, true));
+    g.add(box(boR[1] - boR[0], H, 0.24, wallM, (boR[0] + boR[1]) / 2, H / 2, D + 0.12, false, true));
+    g.add(box(bo.w, H - bo.h, 0.24, wallM, bo.x, bo.h + (H - bo.h) / 2, D + 0.12, false, true));
+    g.add(box(0.18, bo.h, 0.36, trimM, bo.x - bo.w / 2 - 0.03, bo.h / 2, D + 0.04, false, false));
+    g.add(box(0.18, bo.h, 0.36, trimM, bo.x + bo.w / 2 + 0.03, bo.h / 2, D + 0.04, false, false));
+    g.add(box(bo.w + 0.36, 0.18, 0.36, trimM, bo.x, bo.h + 0.03, D + 0.04, false, false));
+  } else {
+    g.add(box(W + 0.5, H, 0.24, wallM, 0, H / 2, D + 0.12, false, true));
+  }
   // wainscot / baseboard
   g.add(box(0.04, 0.16, D, baseM, -hw + 0.02, 0.08, D / 2, false, false));
   g.add(box(0.04, 0.16, D, baseM, hw - 0.02, 0.08, D / 2, false, false));
-  g.add(box(W, 0.16, 0.04, baseM, 0, 0.08, D - 0.02, false, false));
+  if (bo) {
+    g.add(box(boL[1] - boL[0], 0.16, 0.04, baseM, (boL[0] + boL[1]) / 2, 0.08, D - 0.02, false, false));
+    g.add(box(boR[1] - boR[0], 0.16, 0.04, baseM, (boR[0] + boR[1]) / 2, 0.08, D - 0.02, false, false));
+  } else g.add(box(W, 0.16, 0.04, baseM, 0, 0.08, D - 0.02, false, false));
   if (theme.wainscot) {
-    g.add(box(0.03, theme.wainscotH || 1.05, D, M(theme.wainscot, { roughness: 0.75 }), -hw + 0.035, (theme.wainscotH || 1.05) / 2, D / 2, false, false));
-    g.add(box(0.03, theme.wainscotH || 1.05, D, M(theme.wainscot, { roughness: 0.75 }), hw - 0.035, (theme.wainscotH || 1.05) / 2, D / 2, false, false));
-    g.add(box(W, theme.wainscotH || 1.05, 0.03, M(theme.wainscot, { roughness: 0.75 }), 0, (theme.wainscotH || 1.05) / 2, D - 0.035, false, false));
+    const wh = theme.wainscotH || 1.05, wm = M(theme.wainscot, { roughness: 0.75 });
+    g.add(box(0.03, wh, D, wm, -hw + 0.035, wh / 2, D / 2, false, false));
+    g.add(box(0.03, wh, D, wm, hw - 0.035, wh / 2, D / 2, false, false));
+    if (bo) {
+      g.add(box(boL[1] - boL[0], wh, 0.03, wm, (boL[0] + boL[1]) / 2, wh / 2, D - 0.035, false, false));
+      g.add(box(boR[1] - boR[0], wh, 0.03, wm, (boR[0] + boR[1]) / 2, wh / 2, D - 0.035, false, false));
+    } else g.add(box(W, wh, 0.03, wm, 0, wh / 2, D - 0.035, false, false));
   }
   // wall colliders
   addLocalCollider(b, -hw - 0.3, -hw + 0.02, -0.2, D + 0.3, { tag: 'wall' });
   addLocalCollider(b, hw - 0.02, hw + 0.3, -0.2, D + 0.3, { tag: 'wall' });
-  addLocalCollider(b, -hw - 0.3, hw + 0.3, D - 0.02, D + 0.3, { tag: 'wall' });
+  if (bo) {
+    addLocalCollider(b, -hw - 0.3, bo.x - bo.w / 2, D - 0.02, D + 0.3, { tag: 'wall' });
+    addLocalCollider(b, bo.x + bo.w / 2, hw + 0.3, D - 0.02, D + 0.3, { tag: 'wall' });
+  } else addLocalCollider(b, -hw - 0.3, hw + 0.3, D - 0.02, D + 0.3, { tag: 'wall' });
 
   // ---------------- facade ----------------
   const du = theme.doorU || 0, dw = 1.9, dh = 2.65;
-  const segs = [[-hw, du - dw / 2], [du + dw / 2, hw]];
+  const dp = theme.drivePort; // {x, w, h} – fx bilvaskens garageport
+  // Åbninger i facaden: dør + evt. drive-in-port. Resten er faste vægstykker med rudeudsnit.
+  const openings = [[du - dw / 2, du + dw / 2]];
+  if (dp) openings.push([dp.x - dp.w / 2, dp.x + dp.w / 2]);
+  openings.sort((a, c) => a[0] - c[0]);
+  const segs = []; let curX = -hw;
+  for (const [oa, ob] of openings) { if (oa - curX > 0.05) segs.push([curX, oa]); curX = Math.max(curX, ob); }
+  if (hw - curX > 0.05) segs.push([curX, hw]);
+  // overliggende væg over garageporten
+  if (dp) {
+    const pw = dp.w, px = dp.x, ph = dp.h;
+    g.add(box(pw + 0.36, H - ph, 0.26, wallOut, px, ph + (H - ph) / 2, -0.05, false, false));
+    g.add(box(0.24, ph, 0.36, trimM, px - pw / 2 - 0.03, ph / 2, -0.05, false, false));
+    g.add(box(0.24, ph, 0.36, trimM, px + pw / 2 + 0.03, ph / 2, -0.05, false, false));
+    g.add(box(pw + 0.48, 0.2, 0.36, trimM, px, ph + 0.04, -0.05, false, false));
+  }
   for (const [a1, c1] of segs) {
     if (c1 - a1 < 0.2) continue;
     const cx = (a1 + c1) / 2, len = c1 - a1;
@@ -193,7 +230,8 @@ INT.carwash = function (b) {
     floor: M('#9db6c6', { roughness: 0.35, metalness: 0.1, map: tile(TEX.concrete, 5, 5) }),
     wall: M('#d7e6f0', { roughness: 0.85 }), wallOut: M('#2d7fb5', { roughness: 0.5, metalness: 0.2 }),
     trim: '#16456b', ceil: '#e6eef4', doorFrame: '#d7e6f0', doorColor: '#1f6fa8',
-    wainscot: '#8fbdd8', wainscotH: 1.1, signBg: '#0b2545', signFg: '#d9f4ff', signSub: 'HØJTRYK · STØVSUG · 24H', signBorder: '#38bdf8', glow: '#7dd3fc', lightColor: '#e3f2ff'
+    wainscot: '#8fbdd8', wainscotH: 1.1, signBg: '#0b2545', signFg: '#d9f4ff', signSub: 'DRIVE-IN · $120 PR. BIL · POLER +20 %', signBorder: '#38bdf8', glow: '#7dd3fc', lightColor: '#e3f2ff',
+    doorU: -4.9, drivePort: { x: -0.65, w: 3.5, h: 3.15 }, backOpening: { x: -0.65, w: 3.25, h: 3.05 }
   });
   // reception desk front-left
   placeProp(b, mkCounter(2.8, 1.05, 0.72, '#1f6fa8', '#e8edf3'), -4.0, 2.2, 0, 2.9, 0.8);
@@ -201,11 +239,11 @@ INT.carwash = function (b) {
   placeProp(b, mkOfficeChair('#1e293b'), -4.3, 3.0, 180);
   placeProp(b, mkComputer(false), -4.7, 2.25, 0);
   addCeilLight(b, -4.0, 2.0, 1.8, 0.5, '#fff2d0');
-  // waiting chairs
-  for (let i = 0; i < 3; i++) placeProp(b, mkChair('#2b6f9e'), -5.7, 0.9 + i * 0.65, 90, 0.5, 0.5);
+  // waiting chairs (flyttet til højre side, så indgangen og porten er fri)
+  for (let i = 0; i < 3; i++) placeProp(b, mkChair('#2b6f9e'), 5.55, 2.45 + i * 0.68, -90, 0.5, 0.5);
   placeProp(b, mkCoffeeMachine(), -5.85, 4.6, 90, 0.4, 0.4);
   placeProp(b, mkPlant(0.9, '#1f6fa8'), 5.5, 0.9, 0, 0.5, 0.5);
-  wallOnLeft(b, mkPoster('VASKEPRISER', '#0b2545', '#7dd3fc', 1.0, 1.3, 'BASIS $12 · DELUXE $22 · PREMIUM $35'), 3.5, 2.1);
+  wallOnLeft(b, mkPoster('VASKEPRISER', '#0b2545', '#7dd3fc', 1.0, 1.3, 'AUTOMATVASK $120\nPOLERING +20 %'), 3.5, 2.1);
   wallOnLeft(b, mkPoster('CAR WASH', '#38bdf8', '#06263f', 0.9, 0.6, 'VI VASKER BYEN REN'), 1.2, 2.35);
   addCeilLight(b, 0, 3.2, 2.0, 0.5, '#f4fbff');
 
@@ -232,8 +270,8 @@ INT.carwash = function (b) {
     const topBrush = new T.Mesh(new T.CylinderGeometry(0.32, 0.32, 2.2, 14), brushMat);
     topBrush.rotation.z = Math.PI / 2; topBrush.position.set(bx, 2.95, 8.85); b.interior.add(topBrush);
     b.anim.push({ mesh: topBrush, spin: 1.8 });
-    // car in bay 2
-    if (bx > -2) {
+    // fast udstillingsbil i venstre bås (højre bås er den levende drive-in-bås, hvor bilerne kører ind)
+    if (bx < -2) {
       const car = mkVehicle('sedan', '#38bdf8'); car.scale.setScalar(0.82); car.position.set(bx, 0.03, 10.2); car.rotation.y = Math.PI / 2; b.interior.add(car);
       addLocalCollider(b, bx - 1.05, bx + 1.05, 8.2, 12.2, { tag: 'prop' });
     }
@@ -274,18 +312,69 @@ INT.carwash = function (b) {
   placeProp(b, mkMicrowave(), 2.45, 9.25, 0, 0, 0).position.y = 1.52;
   placeProp(b, mkTrashCan('#475569'), 2.5, 12.5, 0, 0.45, 0.45);
   addCeilLight(b, 4.1, 10.8, 1.2, 0.4, '#fff2d0');
+  addCeilLight(b, -0.65, 8.6, 1.8, 0.5, '#e8f6ff');
+
+  // ---- drive-in-port (front) + udkørsel (bag) med rullende gitre ----
+  const port = { x: -0.65, w: 3.5, h: 3.15 }, rear = { x: -0.65, w: 3.25, h: 3.05 };
+  function mkRollGate(o, z, isFront) {
+    const grp = new T.Group(); grp.position.set(o.x, 0, z); b.interior.add(grp);
+    const metal = M('#5b6b7c', { roughness: 0.45, metalness: 0.55 }), metal2 = M('#6d7f92', { roughness: 0.45, metalness: 0.55 }), darkM = M('#2b3644', { roughness: 0.5, metalness: 0.4 });
+    b.interior.add(box(o.w + 0.44, 0.34, 0.44, darkM, o.x, o.h + 0.2, z, false, false)); // motor-kasse over porten
+    const panel = new T.Group(); grp.add(panel);
+    const nSl = Math.round(o.h / 0.27);
+    for (let i = 0; i < nSl; i++) {
+      panel.add(box(o.w - 0.12, 0.235, 0.06, i % 2 ? metal : metal2, 0, 0.14 + i * 0.27, 0, false, false));
+      panel.add(box(o.w - 0.12, 0.028, 0.085, M('#1f2937', { roughness: 0.6 }), 0, 0.025 + i * 0.27, 0, false, false));
+    }
+    // gul advarselsstribe nederst på gitteret
+    panel.add(box(o.w - 0.22, 0.16, 0.115, M('#f59e0b', { roughness: 0.5 }), 0, 0.1, 0, false, false));
+    panel.add(box(o.w - 0.34, 0.06, 0.1, MB('#ffd23f'), 0, 0.22, 0, false, false));
+    if (isFront) {
+      const saleTex = textTexture('TIL SALG', { w: 256, h: 180, bg: '#f3e3bf', fg: '#a12626', size: 42, sub: 'KØB VIA TELEFON (P)', subColor: '#22305a', border: '#8a6a3a' });
+      const saleMat = MB('#ffffff', { map: saleTex });
+      const p1 = planeMesh(1.05, 0.74, saleMat, 0, 1.55, -0.056); p1.rotation.y = Math.PI; panel.add(p1); b.forSale.push(p1);
+      const p2 = planeMesh(0.85, 0.6, saleMat, 0, 1.4, 0.056); panel.add(p2); b.forSale.push(p2);
+    }
+    return { group: grp, panel, open: 0, target: 0, lift: o.h - 0.42, x: o.x, w: o.w, h: o.h };
+  }
+  b.portGate = mkRollGate(port, -0.14, true);
+  b.portGate.collider = addLocalCollider(b, port.x - port.w / 2 + 0.06, port.x + port.w / 2 - 0.06, -0.28, 0.14, { tag: 'gate' });
+  b.rearGate = mkRollGate(rear, D - 0.16, false);
+  b.rearGate.collider = addLocalCollider(b, rear.x - rear.w / 2 + 0.06, rear.x + rear.w / 2 - 0.06, D - 0.3, D + 0.14, { tag: 'gate' });
+  // "UDKØRSEL"-skilt over bagporten (indvendigt)
+  b.interior.add(box(1.5, 0.34, 0.06, M('#10151f', { roughness: 0.5 }), -0.65, 3.62, D - 0.05, false, false));
+  { const us = planeMesh(1.42, 0.28, MB('#ffffff', { map: textTexture('UDKØRSEL', { w: 256, h: 56, bg: '#10151f', fg: '#ffd23f', size: 36, border: '#ffd23f' }) }), -0.65, 3.62, D - 0.085); us.rotation.y = Math.PI; b.interior.add(us); }
+
+  // ---- vaske-effekter i den levende bås (vandstråler + skum) ----
+  const fx = new T.Group(); fx.position.set(-0.65, 0, 9.35); fx.visible = false; b.interior.add(fx);
+  const sprayM = new T.MeshBasicMaterial({ color: '#dff4ff', transparent: true, opacity: 0.42, depthWrite: false });
+  const foamM = new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.82, depthWrite: false });
+  const jets = [];
+  for (const sx of [-0.98, 0.98]) for (const sz of [-1.7, -0.85, 0.35, 1.15]) {
+    const jet = new T.Mesh(new T.ConeGeometry(0.17, 1.25, 8, 1, true), sprayM);
+    jet.position.set(sx, 1.05, sz); jet.rotation.z = sx > 0 ? Math.PI / 2 : -Math.PI / 2; fx.add(jet); jets.push(jet);
+  }
+  const bubbles = [];
+  for (let i = 0; i < 12; i++) {
+    const bb = new T.Mesh(new T.SphereGeometry(0.15 + (i % 3) * 0.06, 8, 6), foamM);
+    bb.position.set(((i % 5) - 2) * 0.34, 0.55 + (i % 4) * 0.26, (i % 2 ? -1 : 1) * (0.62 + (i % 3) * 0.16));
+    fx.add(bb); bubbles.push(bb);
+  }
+  b.washFx = { group: fx, jets, bubbles };
 
   // spots
   b.workSpots = {
     counter: [{ x: -4.0, z: 3.15, rot: 180 }],
-    patrol: [{ x: 2.6, z: 2.2, rot: 0, pause: 'spray' }, { x: 3.8, z: 6.5, rot: 90, pause: 'spray' }, { x: -4.15, z: 7.9, rot: 0, pause: 'spray' }, { x: -0.65, z: 7.9, rot: 0, pause: 'spray' }],
-    clean: [{ x: -2.4, z: 4.4 }, { x: 2.5, z: 5.2 }, { x: 0.3, z: 1.6 }, { x: 4.2, z: 4.3 }],
+    patrol: [{ x: -2.45, z: 8.3, rot: 160, pause: 'spray' }, { x: 1.05, z: 8.3, rot: 200, pause: 'spray' }, { x: 1.0, z: 11.7, rot: 250, pause: 'spray' }, { x: 2.9, z: 6.2, rot: 90, pause: 'spray' }],
+    clean: [{ x: -2.6, z: 4.7 }, { x: 2.5, z: 5.2 }, { x: 2.0, z: 1.4 }, { x: 4.2, z: 4.3 }],
     manage: [{ x: -1.6, z: 4.6, rot: 200 }, { x: 2.0, z: 5.4, rot: 90 }, { x: -3.0, z: 1.4, rot: 0 }],
     break: { x: 3.4, z: 11.0, rot: 0 },
     customers: [{ x: -2.0, z: 2.8 }, { x: -4.0, z: 1.2 }, { x: 2.2, z: 1.2 }, { x: 0.2, z: 4.2 }],
     counterFront: { x: -4.0, z: 1.4, rot: 0 }
   };
-  b.roleSpots = { washer: 'patrol', vacuum: 'patrol', cashier: 'counter', lead: 'manage' };
+  b.roleSpots = { washer: 'patrol', interior: 'clean', cashier: 'counter', maintenance: 'patrol', manager: 'manage' };
+  // kørebane for levende biler (interiør-lokale koordinater): udefra og ind i højre bås, ud bagom
+  b.carwashLane = { x: -0.65, startZ: -6.6, bayZ: 9.35, exitZ: 22.0 };
 };
 // miniature helper for a hose reel
 function mkFurn(kind, color) {
