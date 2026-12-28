@@ -17,7 +17,7 @@
   const STOCK_DELIVERY_MINUTES = 45;     // leveringstid i spilminutter
   const STOCK_UPGRADE_MAX = 4;           // maks. lageropgraderinger pr. virksomhed (+25 % kapacitet pr. niveau)
   const SLOT_BASE_PRICE = 500;           // medarbejder nr. 1 koster 500, nr. 2 koster 1.000, nr. 3 koster 1.500 …
-  const EMPLOYEE_PROFIT_SHARE = 0.02;    // hver ansat får 2 % af virksomhedens daglige indtjening
+  const EMPLOYEE_PROFIT_SHARE = 0.02;    // 2 % af virksomhedens daglige indtjening i ALT (ikke pr. ansat), når virksomheden har ansatte
   // Fysisk lemonadebod: antal stk. pr. kasse for lemonadebodens 9 varer (Citroner, Vand, Plastikkopper, 6 bonusvarer)
   const LEMON_CRATE_UNITS = [10, 6, 8, 8, 8, 8, 8, 8, 8];
 
@@ -334,7 +334,7 @@
     def.stockCapBase = raw.stockCapBase || Math.ceil((def.stockStartTotal * 1.45 + 10 + def.bonusItems.length * 10) / 10) * 10;
     def.stockUpgradeCost = raw.upgradeCost || 500;
     def.stockUpgradeMax = STOCK_UPGRADE_MAX;
-    // Faste udgifter afstemmes så de samlede udgifter ved grundbemanding er uændrede (løn er nu 2 % af dagens indtjening)
+    // Faste udgifter afstemmes så de samlede udgifter ved grundbemanding er uændrede (løn er nu 2 % af dagens indtjening i alt)
     def.fixed = raw.fixedCost != null ? raw.fixedCost : r2(def.expenses - def.baseWages * (def.openHoursBase / 24) - def.cogsRef);
     if (def.fixed < 0) def.fixed = 0;
     byId[def.id] = def;
@@ -415,7 +415,7 @@
     const d = def.dNorm[hour];
     const open = d > 1e-9;
     const autoRev = open ? def.revenue * d * capacity : 0;
-    const wages = 0; // ingen timeløn – lønnen er 2 % af dagens indtjening og afregnes ved midnat
+    const wages = 0; // ingen timeløn – lønnen er 2 % af dagens indtjening i alt (ikke pr. ansat) og afregnes ved midnat
     const variable = def.varRate * autoRev;
     const fixed = def.fixed;
     return { open, d, autoRev, wages, variable, fixed, expenses: wages + variable + fixed, net: autoRev - wages - variable - fixed };

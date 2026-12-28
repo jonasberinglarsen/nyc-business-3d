@@ -126,13 +126,13 @@ Under **👥 Personale** (øverst, over virksomhedens egne pladser) kan du ansæ
 - **Lemonadeboden:** Fordi salget går hurtigt, fylder han op til lagerkapaciteten (dog højst 21 kasser på hylden, så der er plads til bonusvarer) og bestiller allerede, når der er 80 % tilbage – så Produktions- og Salgsmedarbejderen kan blive ved med at arbejde.
 - **Fyr:** Knappen **Fyr** er gratis; han køber derefter ikke længere varer for dig, og du bestiller selv igen. Bestillinger, der allerede er på vej, bliver leveret alligevel. Du kan ansætte ham igen for $2.000.
 
-### 💼 Løn: 2 % af dagens indtjening
+### 💼 Løn: 2 % af dagens indtjening i alt (ikke pr. ansat)
 
-- **Ingen timeløn.** Hver ansat får **2 % af den virksomheds daglige indtjening**, hvor de arbejder (al omsætning i dag, inkl. bonusvarer og bilvaskens biler).
+- **Ingen timeløn.** En virksomhed med mindst én ansat betaler **2 % af sin daglige indtjening i alt** – uanset om der er 1 eller 6 ansatte (al omsætning i dag, inkl. bonusvarer og bilvaskens biler). Har virksomheden ingen ansatte, er lønnen $0.
 - Beløbet vises som **"Skyldig løn"** (pr. virksomhed og i alt) og **udbetales automatisk ved midnat** – eller når du bruger "Gem & skip natten".
 - **Penge reserveres:** Du kan ikke købe virksomheder, bestille varer, opgradere lageret eller ansætte, hvis kontoen dermed kommer under den skyldige løn. (Fyring koster ingenting.)
 - Ved midnat nulstilles dagens indtjening, og en ny dag starter.
-- Eksempel: Tjener Bilvask $2.000 på en dag med 4 ansatte, får hver ansat 2 % = $40 → i alt $160 i løn.
+- Eksempel: Tjener Bilvask $2.000 på en dag med 4 ansatte, er lønnen 2 % = **$40 i alt** (ikke 4 × $40).
 
 ### Sådan påvirker medarbejderne driften
 
@@ -184,7 +184,7 @@ Hver virksomhed har præcis **9 varer**:
 - **Faste varer pr. bil:** 1 Bilshampoo, 2 Vand, 1 Glasrens (alle $10/enhed).
 - **Bonusvarer pr. bil:** 1 stk. af hver bonusvare på lager → fast bonus (Polermiddel +$24, Bilvoks +$18, Dækglans +$12, Rudeafvisende +$14, Keramisk forsegling +$30, Luftfriskner +$8).
 - Lageret starter med 20 Bilshampoo, 40 Vand, 20 Glasrens og 0 bonusvarer (kapacitet 150).
-- Faste udgifter: $30/time. Løn: 2 % af bilvaskens daglige indtjening pr. ansat.
+- Faste udgifter: $30/time. Løn: 2 % af bilvaskens daglige indtjening i alt (når bilvasken har ansatte – ikke pr. ansat).
 
 ### 🔧 Reparationsstation / værksted (i venstre side af vaskehallen)
 
@@ -243,7 +243,7 @@ Fire store faner: **🏢 Virksomheder**, **👥 Personale**, **📦 Lager**, **�
 - **Roller:** I `data3d.js` er hver rolle `R(id, navn, behov, gammel_løn, vægt, opgave, U(tøj…), chef?)`. Der er ingen `Rengøringsmedarbejder` (en evt. `cleaner`-rolle filtreres væk) – pladserne følger virksomhedens egne roller i rækkefølge. `def.roles[i].share = vægt / sum(vægte)`, og `def.slots` er den faste pladsrække: `{ roleId, price: 500 × (nr.) }`.
 - **Varer:** `I(navn, indkøbspris, forbrug pr. aktiv time, kritisk?, { bonus, perCarQty, startQty, reorder, red })`. `def.requiredItems` = de 3 kritiske, `def.bonusItems` = de 6 med `bonus > 0`. `def.cogsRef` = vareforbrug for faste varer pr. aktiv time.
 - **Konstanter:** `SECONDS_PER_GAME_HOUR` (50), `START_MINUTES` (480), `START_BANK` (25), `OFFLINE_CAP_HOURS` (72), `EMPLOYEE_UNLOCK_BIZ` (`'carwash'`), `STOCK_DELIVERY_MINUTES` (45), `STOCK_UPGRADE_MAX` (4), `SLOT_BASE_PRICE` (500), `EMPLOYEE_PROFIT_SHARE` (0,02).
-- **Løn:** `S.todayRevenue[virksomhed]` opsummerer dagens bruttoindtjening. `owedWagesNow() = Σ fyldtePladser × 0,02 × todayRevenue`. `settleDailyWages()` kaldes ved midnat (både i `advanceClock`, `simulateOffline` og `skipNight`) og trækker `min(total, konto)`.
+- **Løn:** `S.todayRevenue[virksomhed]` opsummerer dagens bruttoindtjening. `owedWagesNow() = Σ (0,02 × todayRevenue for virksomheder med mindst én ansat − ellers 0)` (2 % i alt, ikke pr. ansat). `settleDailyWages()` kaldes ved midnat (både i `advanceClock`, `simulateOffline` og `skipNight`) og trækker `min(total, konto)`.
 - **Reservation:** `spendBlocked(cost)` blokerer køb, hvis `konto − cost < owedWagesNow()`.
 - **RNG:** `mulberry32`-baseret deterministisk generator til verden og vejr.
 - **Migration af gamle gemninger:** Gamle medarbejderlister (med `roleId`/`level`/`task`/`shift`) mappes over på de faste pladser efter rolle; gamle lagerbeholdninger med et andet varelayout nulstilles til standard (lager-niveau og evt. gyldige bestillinger bevares).
