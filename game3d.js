@@ -14,7 +14,7 @@ const BIZ = DATA3D.businesses;
 const SPAWN = { x: -49, z: 11.8, yaw: 0, pitch: -0.04 };
 const $ = (id) => document.getElementById(id);
 const SUPPLIER_PRICE = 2000;           // indkøberen (supplier) koster $2.000 at ansætte
-const SUPPLIER_FEE = 0.30;             // han tager 30 % af overskuddet (kun når der er overskud) i stedet for timeløn
+const SUPPLIER_FEE = 0.15;             // han tager 15 % af overskuddet (kun når der er overskud) i stedet for timeløn
 const SUPPLIER_NAMES = ['Sam', 'Alex', 'Charlie', 'Robin', 'Kim', 'Jamie', 'Taylor', 'Casey', 'Milo', 'Nico'];
 
 /* ---- Bilvaskens reparationsstation (værksted): $150 pr. fiks, mange forskellige opgaver ---- */
@@ -325,7 +325,7 @@ function checkStaffUnlock() {
 function staffUnlockReveal(reason) {
   if (GAME.phoneOpen) closePhone(false);
   const viaBiz = reason === 'carwash';
-  showModal(`<div class="badge">🎉 Nyt system låst op</div><h2>Medarbejdersystemet er åbent!</h2><p class="story">${viaBiz ? 'Du ejer nu <b>Bilvask</b> – og dermed' : `Du har fået <b>${fmtMoney(STAFF_UNLOCK_MONEY)}</b> – og nu`} er medarbejdersystemet låst op permanent. Åbn telefonen (<b>P</b>) og vælg <b>👥 Personale</b> for at ansætte faste medarbejdere i <b>alle</b> dine virksomheder.</p><ul class="how"><li><span>👥</span><div><b>Faste pladser i rækkefølge:</b> Plads nr. 1 koster <b>$500</b>, nr. 2 <b>$1.000</b>, nr. 3 <b>$1.500</b> osv. Rækkefølgen følger virksomhedens egne roller (fx Bilvask: Bilvasker, Bilvasker, Indvendig rengøring, Kasse, Mekaniker, Bilvaskechef). Fastarbejde – kun <b>Ansæt</b> og <b>Fyr</b>.</div></li><li><span>💰</span><div><b>Løn:</b> Ingen timeløn. Hver ansat får <b>2 % af virksomhedens daglige indtjening</b> – pengene står som "skyldig løn" og udbetales automatisk ved midnat (eller når du bruger "Gem & skip natten").</div></li><li><span>📦</span><div><b>Supplies:</b> Under <b>📦 Lager</b> er der to faner: <b>📦 Supplies</b> (3 faste varer + bonusvarer) og <b>🏗️ Lageropgraderinger</b>. Bestil med den store knap – pengene trækkes straks. <b>Eller ansæt en Indkøber (supplier) til $2.000</b> under Personale – så køber han automatisk de 3 faste varer ind i alle dine virksomheder og tager 30 % af overskuddet (kun når der er overskud).</div></li></ul><button class="cta" data-mact="close" type="button">Fedt – vis mig telefonen!</button>`);
+  showModal(`<div class="badge">🎉 Nyt system låst op</div><h2>Medarbejdersystemet er åbent!</h2><p class="story">${viaBiz ? 'Du ejer nu <b>Bilvask</b> – og dermed' : `Du har fået <b>${fmtMoney(STAFF_UNLOCK_MONEY)}</b> – og nu`} er medarbejdersystemet låst op permanent. Åbn telefonen (<b>P</b>) og vælg <b>👥 Personale</b> for at ansætte faste medarbejdere i <b>alle</b> dine virksomheder.</p><ul class="how"><li><span>👥</span><div><b>Faste pladser i rækkefølge:</b> Plads nr. 1 koster <b>$500</b>, nr. 2 <b>$1.000</b>, nr. 3 <b>$1.500</b> osv. Rækkefølgen følger virksomhedens egne roller (fx Bilvask: Bilvasker, Bilvasker, Indvendig rengøring, Kasse, Mekaniker, Bilvaskechef). Fastarbejde – kun <b>Ansæt</b> og <b>Fyr</b>.</div></li><li><span>💰</span><div><b>Løn:</b> Ingen timeløn. Hver ansat får <b>2 % af virksomhedens daglige indtjening</b> – pengene står som "skyldig løn" og udbetales automatisk ved midnat (eller når du bruger "Gem & skip natten").</div></li><li><span>📦</span><div><b>Supplies:</b> Under <b>📦 Lager</b> er der to faner: <b>📦 Supplies</b> (3 faste varer + bonusvarer) og <b>🏗️ Lageropgraderinger</b>. Bestil med den store knap – pengene trækkes straks. <b>Eller ansæt en Indkøber (supplier) til $2.000</b> under Personale – så køber han automatisk de 3 faste varer ind i alle dine virksomheder og tager 15 % af overskuddet (kun når der er overskud).</div></li></ul><button class="cta" data-mact="close" type="button">Fedt – vis mig telefonen!</button>`);
   sfx.unlock();
 }
 
@@ -368,10 +368,10 @@ function spendBlocked(cost, showToast) {
 }
 /* ------------------------------ Indkøber (supplier) ------------------- */
 // Global hjælper, der køber de 3 faste varer ind i ALLE dine virksomheder, når lageret er ved at løbe tør.
-// Han koster $2.000 at ansætte og tager 30 % af OVERSKUDDET (kun når der er overskud) i stedet for timeløn –
+// Han koster $2.000 at ansætte og tager 15 % af OVERSKUDDET (kun når der er overskud) i stedet for timeløn –
 // så kan han aldrig gøre en sund forretning underskudsagtig. Bonusvarer køber han ikke – dem bestiller du selv.
 function supplierActive() { const S = GAME.state; return !!S.supplier; }
-// Gebyr = 30 % af et positivt overskud; er overskuddet 0 eller negativt, er gebyret 0.
+// Gebyr = 15 % af et positivt overskud; er overskuddet 0 eller negativt, er gebyret 0.
 function supplierProfitFee(profit) { return supplierActive() ? Math.max(0, profit) * SUPPLIER_FEE : 0; }
 // Estimeret lønandel (2 % pr. ansat) i et lille tidsrum – bruges kun til at regne overskuddet før indkøberens gebyr.
 function wagesShareFor(bizId, rev) { return filledCount(bizId) * DATA3D.EMPLOYEE_PROFIT_SHARE * Math.max(0, rev); }
@@ -394,7 +394,7 @@ function hireSupplier() {
   S.supplier = { name: nm, hiredAt: S.totalMinutes };
   GAME.supplierAcc = 0; GAME.supplierWarnAt = 0; GAME.supplierBlockedUntil = 0;
   sfx.tone(520, 0.07, 'triangle', 0.035, 0, 760); sfx.tone(780, 0.12, 'triangle', 0.035, 0.07);
-  toast(`<div class="toast-ico">📦</div><div><b>${nm} er ansat som Indkøber (supplier)</b><span>Betalt: ${fmtMoney(SUPPLIER_PRICE)}. Han køber automatisk de 3 faste varer ind i alle dine virksomheder, når lageret er ved at løbe tør – og tager <b>30 % af overskuddet</b> (kun når der er overskud) i stedet for timeløn.</span></div>`, 'mint');
+  toast(`<div class="toast-ico">📦</div><div><b>${nm} er ansat som Indkøber (supplier)</b><span>Betalt: ${fmtMoney(SUPPLIER_PRICE)}. Han køber automatisk de 3 faste varer ind i alle dine virksomheder, når lageret er ved at løbe tør – og tager <b>15 % af overskuddet</b> (kun når der er overskud) i stedet for timeløn.</span></div>`, 'mint');
   HUD.dirty = true; save(); if (GAME.phoneOpen) renderPhone();
   supplierTick(false); // tjek lageret med det samme, så man ser ham gå i gang
   if (GAME.phoneOpen && GAME.app === 'staff') renderPhone();
@@ -404,7 +404,7 @@ function fireSupplier() {
   const S = GAME.state; if (!S.supplier) return;
   const nm = S.supplier.name; S.supplier = null; GAME.supplierBlockedUntil = 0; GAME.supplierAcc = 0;
   sfx.tone(420, 0.07, 'triangle', 0.028, 0, 300);
-  toast(`<div class="toast-ico">👋</div><div><b>${htmlEsc(nm)} er fyret som Indkøber</b><span>Han tager ikke længere 30 % af overskuddet – og du bestiller selv varer igen. Bestillinger, der allerede er på vej, kommer stadig.</span></div>`, 'teal');
+  toast(`<div class="toast-ico">👋</div><div><b>${htmlEsc(nm)} er fyret som Indkøber</b><span>Han tager ikke længere 15 % af overskuddet – og du bestiller selv varer igen. Bestillinger, der allerede er på vej, kommer stadig.</span></div>`, 'teal');
   HUD.dirty = true; save(); if (GAME.phoneOpen) renderPhone();
 }
 // Hvor meget skal indkøberen holde på lageret af hver fast vare?
@@ -707,7 +707,7 @@ function completeRepair(byStaff) {
   const hl = GAME.hourLedger.carwash || (GAME.hourLedger.carwash = { rev: 0, exp: 0, net: 0, openHours: 0, cogs: 0, wages: 0, purchases: 0 });
   hl.rev += gross; hl.exp += fee; hl.supplier = (hl.supplier || 0) + fee; hl.net += gross - fee;
   floatText('+' + fmtMoney(net) + ' 🔧 ' + (job ? job.name : 'Bil repareret') + ' ✓' + (byStaff ? ' · mekaniker' : ''), 'big', 0);
-  if (fee > 0) floatText('📦 Indkøber −30 %: −' + fmtMoney(fee), 'red', 0);
+  if (fee > 0) floatText('📦 Indkøber −15 %: −' + fmtMoney(fee), 'red', 0);
   sfx.cash();
   R.state = 'lowering'; R.timer = 0; R.autoT = 0; R.playerCd = 0;
   HUD.dirty = true; updateHUD();
@@ -785,7 +785,7 @@ function ratesFor(id, hour) {
     else { e = carwashExpected(hour, true, 1); e.cars = 0; e.baseRev = 0; e.bonusRev = 0; e.cogs = 0; e.rev = e.repairRev || 0; }
     const wages = Math.round(nEmp * DATA3D.EMPLOYEE_PROFIT_SHARE * e.rev * 100) / 100;
     const profit = e.rev - e.cogs - wages - def.fixed; // overskud før indkøberens gebyr
-    const supplier = supplierProfitFee(profit); // indkøberens 30 % af overskuddet – kun hvis der er overskud
+    const supplier = supplierProfitFee(profit); // indkøberens 15 % af overskuddet – kun hvis der er overskud
     const expenses = wages + e.cogs + supplier + def.fixed; const net = e.rev - expenses;
     return { open, d, cap, rev: e.rev, baseRev: e.baseRev, bonusRev: e.bonusRev, repairRev: e.repairRev || 0, repairs: e.repairs || 0, trickle: 0, bonus: incomeBonus(), supply: canDo ? 1 : 0, flow: e.cars, cars: e.cars, wages, cogs: e.cogs, supplier, variable: e.cogs, fixed: def.fixed, expenses, net, autoRev: e.rev, perCar: true };
   }
@@ -805,7 +805,7 @@ function ratesFor(id, hour) {
   const rev = baseRev + bonusRev; const cogs = reqCogs + bonusCogs;
   const wages = Math.round(nEmp * DATA3D.EMPLOYEE_PROFIT_SHARE * rev * 100) / 100;
   const profit = rev - cogs - wages - def.fixed; // overskud før indkøberens gebyr
-  const supplier = supplierProfitFee(profit); // indkøberens 30 % af overskuddet – kun hvis der er overskud
+  const supplier = supplierProfitFee(profit); // indkøberens 15 % af overskuddet – kun hvis der er overskud
   const expenses = wages + cogs + supplier + def.fixed; const net = rev - expenses;
   return { open, d, cap, rev, baseRev, bonusRev, trickle, bonus, supply, flow, wages, cogs, supplier, variable: cogs, fixed: def.fixed, expenses, net, autoRev };
 }
@@ -873,7 +873,7 @@ function accrueHour(hour, dHours, offlineSim) {
         if (repairs > 0) { S.stats.carwashRepairs = (S.stats.carwashRepairs || 0) + repairs; S.stats.staffRepairs = (S.stats.staffRepairs || 0) + repairs; S.stats.repairIncome = (S.stats.repairIncome || 0) + e.repairRev; }
       }
       const wagesPeriod = wagesShareFor(def.id, rev); // estimeret lønandel i perioden
-      const fee = supplierProfitFee(rev - cogs - r.fixed * dHours - wagesPeriod); // 30 % af overskuddet, kun hvis positivt
+      const fee = supplierProfitFee(rev - cogs - r.fixed * dHours - wagesPeriod); // 15 % af overskuddet, kun hvis positivt
       const net = rev - fee - r.fixed * dHours - cogs;
       S.bank += net; if (net > 0) S.totalEarned += net;
       addSupplierFee(fee);
@@ -894,7 +894,7 @@ function accrueHour(hour, dHours, offlineSim) {
     }
     const revPeriod = r.baseRev * dHours + bonusIncome;
     const wagesPeriod = wagesShareFor(def.id, revPeriod); // estimeret lønandel i perioden (den udbetales først ved midnat)
-    const fee = supplierProfitFee(revPeriod - actualCogs - r.fixed * dHours - wagesPeriod); // 30 % af overskuddet, kun hvis positivt
+    const fee = supplierProfitFee(revPeriod - actualCogs - r.fixed * dHours - wagesPeriod); // 15 % af overskuddet, kun hvis positivt
     const net = revPeriod - fee - r.fixed * dHours - actualCogs; // lønnen (2 % pr. ansat) afregnes først ved midnat
     S.bank += net; if (net > 0) S.totalEarned += net;
     addSupplierFee(fee);
@@ -961,7 +961,7 @@ function simulateOffline(elapsedMs) {
     const nextB = (Math.floor(cur / 60 + 1e-9) + 1) * 60; const step = Math.min(end, nextB) - cur; const hour = Math.floor(cur / 60) % 24;
     const prevDay = Math.floor((cur + 1e-7) / 1440);
     accrueHour(hour, step / 60, true); cur += step; S.totalMinutes = cur;
-    if (supplierActive()) supplierTick(true); // indkøberen holder lageret fyldt, også mens du er væk (hans 30 % er trukket i accrueHour)
+    if (supplierActive()) supplierTick(true); // indkøberen holder lageret fyldt, også mens du er væk (hans 15 % er trukket i accrueHour)
     finalizeOrdersUntil(cur); // leverancer, der var bestilt før eller under offline-perioden, gennemføres
     if (Math.floor((cur + 1e-6) / 1440) > prevDay) { const ws = settleDailyWages(); wagesPaid += ws.paid; }
   }
@@ -1632,7 +1632,7 @@ function completeLemonadeSale(gi, byStaff) {
   const spNow = lemonSpecialState(); const doubled = glassHasSpecial(glass.bonuses, spNow);
   const totalRev = doubled ? Math.round((val + bonusEarn) * 2 * 100) / 100 : val + bonusEarn;
   const glassCogs = lemonGlassCogs(glass); // anslået vareforbrug for glasset (råvarer fra omgangen + glas)
-  const fee = supplierProfitFee(totalRev - glassCogs); // indkøberens 30 % af avancen – kun hvis der er overskud
+  const fee = supplierProfitFee(totalRev - glassCogs); // indkøberens 15 % af avancen – kun hvis der er overskud
   const netPay = Math.round((totalRev - fee) * 100) / 100;
   S.bank += totalRev - fee - cogsCost; S.totalEarned += totalRev;
   addSupplierFee(fee);
@@ -1647,10 +1647,10 @@ function completeLemonadeSale(gi, byStaff) {
     S.stats.staffSales = (S.stats.staffSales || 0) + 1;
     if (typeof W3D !== 'undefined' && W3D.lemonade) W3D.lemonade.sellerServeT = 0.8;
     floatText('+' + fmtMoney(netPay) + (doubled ? ' ⚡ 2×' : '') + ' · solgt af sælger', 'blue');
-    if (fee > 0) floatText('📦 Indkøber −30 %: −' + fmtMoney(fee), 'red', 0);
+    if (fee > 0) floatText('📦 Indkøber −15 %: −' + fmtMoney(fee), 'red', 0);
   } else {
     floatText('+' + fmtMoney(netPay) + (doubled ? ' ⚡ 2×' : ''));
-    if (fee > 0) floatText('📦 Indkøber −30 %: −' + fmtMoney(fee), 'red', 0);
+    if (fee > 0) floatText('📦 Indkøber −15 %: −' + fmtMoney(fee), 'red', 0);
     if (doubled) floatText(`⚡ SPECIALMINUT · 2× pris (${specialNames(spNow)})`, 'big', 0);
     if (bonusEarn > 0.005) floatText('⭐ Bonusvarer +' + fmtMoney(doubled ? bonusEarn * 2 : bonusEarn), 'green', 0);
     S.lemonadeSales = (S.lemonadeSales || 0) + 1;
@@ -1750,7 +1750,7 @@ function manualWork(id) {
     if (it.bonus > 0) bonusEarn += used * it.bonus;
   }
   const totalRev = val + bonusEarn;
-  const fee = supplierProfitFee(totalRev - cogsCost); // indkøberens 30 % af avancen (salg minus vareforbrug) – kun hvis overskud
+  const fee = supplierProfitFee(totalRev - cogsCost); // indkøberens 15 % af avancen (salg minus vareforbrug) – kun hvis overskud
   const netPay = Math.round((totalRev - fee) * 100) / 100;
   S.bank += totalRev - fee - cogsCost; S.totalEarned += totalRev; S.manualClicks++;
   addSupplierFee(fee);
@@ -1760,7 +1760,7 @@ function manualWork(id) {
   const hl = GAME.hourLedger[id] || (GAME.hourLedger[id] = { rev: 0, exp: 0, net: 0, openHours: 0, cogs: 0, wages: 0, purchases: 0 });
   hl.rev += totalRev; hl.cogs = (hl.cogs || 0) + cogsCost; hl.exp += cogsCost + fee; hl.supplier = (hl.supplier || 0) + fee; hl.net += totalRev - fee - cogsCost;
   floatText('+' + fmtMoney(netPay), id === 'lemonade' ? '' : 'blue');
-  if (fee > 0) floatText('📦 Indkøber −30 %: −' + fmtMoney(fee), 'red', 0);
+  if (fee > 0) floatText('📦 Indkøber −15 %: −' + fmtMoney(fee), 'red', 0);
   if (bonusEarn > 0.005) floatText('⭐ Bonusvarer +' + fmtMoney(bonusEarn), 'green', 0);
   if (id === 'lemonade') {
     // Hvert solgt lemonade hæver indkomsten med 2 % fra og med næste salg
@@ -2041,9 +2041,9 @@ function supplierPhoneHTML() {
     const fees = Math.max(0, S.todaySupplierFees || 0), spend = Math.max(0, S.todaySupplierSpend || 0), ords = S.todaySupplierOrders || 0;
     return `<div class="staff-biz supplier-card"><div class="staff-biz-head">
       <span class="sb-ico">📦</span>
-      <div><h4>Indkøber (supplier) · ${htmlEsc(sup.name)}</h4><small>Ansat · køber automatisk de 3 faste varer ind i alle dine virksomheder · tager <b>30 % af overskuddet</b></small></div>
+      <div><h4>Indkøber (supplier) · ${htmlEsc(sup.name)}</h4><small>Ansat · køber automatisk de 3 faste varer ind i alle dine virksomheder · tager <b>15 % af overskuddet</b></small></div>
     </div>
-    <div class="pay-line"><span>📦 Gebyr i dag: <b>${fmtMoney(fees)}</b></span><span class="pay-note">30 % af overskuddet · kun når der er overskud</span></div>
+    <div class="pay-line"><span>📦 Gebyr i dag: <b>${fmtMoney(fees)}</b></span><span class="pay-note">15 % af overskuddet · kun når der er overskud</span></div>
     <div class="pay-line"><span>🚚 Indkøb i dag: <b>${fmtMoney(spend)}</b></span><span class="pay-note">${ords} bestilling${ords === 1 ? '' : 'er'} lagt automatisk · ingen timeløn</span></div>
     <div class="slot-list"><div class="slot-row filled"><span class="slot-num">📦</span><div class="slot-main"><b>Indkøber</b><small>${htmlEsc(sup.name)} · <em class="rr-status work">På arbejde</em> · køber kun de 3 faste varer (ikke bonusvarer)</small></div><button type="button" class="mini-btn danger" data-supplier="fire">Fyr</button></div></div>
   </div>`;
@@ -2054,7 +2054,7 @@ function supplierPhoneHTML() {
       <div><h4>Indkøber (supplier)</h4><small>Én fast hjælper til alle dine virksomheder · koster ${fmtMoney(SUPPLIER_PRICE)} at ansætte</small></div>
     </div>
     <div class="pay-line"><span>📦 Køber automatisk de 3 faste varer ind, når lageret er ved at løbe tør</span><span class="pay-note">i alle dine virksomheder – bonusvarer køber han ikke</span></div>
-    <div class="slot-list"><div class="slot-row"><span class="slot-num">📦</span><div class="slot-main"><b>Indkøber</b><small>Tager i stedet <b>30 % af overskuddet</b> – kun når der er overskud (lemonade, bilvask, reparationer, manuelt arbejde og timeindtægt). Ingen timeløn – han kan aldrig gøre en sund forretning underskudsagtig</small></div><button type="button" class="btn btn-buy hire-btn" data-supplier="hire" ${canPay ? '' : 'disabled'}>Ansæt · ${fmtMoney(SUPPLIER_PRICE)}</button></div></div>
+    <div class="slot-list"><div class="slot-row"><span class="slot-num">📦</span><div class="slot-main"><b>Indkøber</b><small>Tager i stedet <b>15 % af overskuddet</b> – kun når der er overskud (lemonade, bilvask, reparationer, manuelt arbejde og timeindtægt). Ingen timeløn – han kan aldrig gøre en sund forretning underskudsagtig</small></div><button type="button" class="btn btn-buy hire-btn" data-supplier="hire" ${canPay ? '' : 'disabled'}>Ansæt · ${fmtMoney(SUPPLIER_PRICE)}</button></div></div>
   </div>`;
 }
 function phoneStaffHTML() {
@@ -2168,7 +2168,7 @@ function phoneOverviewHTML() {
         <div class="ov-stat"><span>Netto pr. time (gns.)</span><b style="color:${avg >= 0 ? '#8ff0b5' : '#ff9aa8'}">${fmtSigned(avg)}</b></div>
         <div class="ov-stat"><span>Virksomheder</span><b>${owned} / ${BIZ.length}</b></div>
         <div class="ov-stat"><span>Ansatte</span><b>${S.unlocked ? staffCountAll() : 'Låst'}</b></div>
-        <div class="ov-stat"><span>Indkøber (supplier)</span><b style="color:${S.supplier ? '#ffcf5c' : '#9fb0c9'}">${S.supplier ? '📦 ' + htmlEsc(S.supplier.name) + ' · 30 %' : 'Ikke ansat'}</b></div>
+        <div class="ov-stat"><span>Indkøber (supplier)</span><b style="color:${S.supplier ? '#ffcf5c' : '#9fb0c9'}">${S.supplier ? '📦 ' + htmlEsc(S.supplier.name) + ' · 15 %' : 'Ikke ansat'}</b></div>
         ${S.supplier ? `<div class="ov-stat"><span>Indkøber-gebyr i dag</span><b style="color:#ff9aa8">−${fmtMoney(Math.max(0, S.todaySupplierFees || 0))}</b></div>` : ''}
         <div class="ov-stat"><span>Vejr</span><b>${weather === 'rain' ? '🌧️ Regn' : weather === 'cloudy' ? '⛅ Overskyet' : '☀️ Klart'}</b></div>
         <div class="ov-stat"><span>Lemonade-bonus</span><b style="color:#ffe08a">+${fmtPct(bonusPct())} %</b></div>
@@ -2228,7 +2228,7 @@ function updateHUD() {
   const staffEl = $('staffText');
   if (!S.unlocked) { staffEl.textContent = `🔒 Lås op ved ${fmtMoney(STAFF_UNLOCK_MONEY)} (du har ${fmtMoney(Math.min(STAFF_UNLOCK_MONEY, staffProgressMoney()))})`; staffEl.className = 'locked'; }
   else {
-    const n = staffCountAll(); const owed = owedWagesNow(); const supTxt = S.supplier ? ` · 📦 Indkøber (30 %)` : '';
+    const n = staffCountAll(); const owed = owedWagesNow(); const supTxt = S.supplier ? ` · 📦 Indkøber (15 %)` : '';
     staffEl.textContent = (n > 0 ? `${n} ansat${n === 1 ? '' : 'e'} · skyldig løn ${fmtMoney(owed)}` : (S.supplier ? 'Ingen firmamedarbejdere endnu' : 'Låst op! Ansæt via telefon (P) → Personale')) + supTxt; staffEl.className = 'unlocked';
   }
   const skipBtn = $('skipNightBtn');
@@ -2239,7 +2239,7 @@ function updateHUD() {
     if (supplierActive()) {
       // Indkøberen holder øje med lageret – vis hans status i stedet for "bestil mere"-advarsler
       if (GAME.supplierBlockedUntil && performance.now() < GAME.supplierBlockedUntil) { hsEl.textContent = '📦 Indkøber mangler penge'; hsEl.className = 'hud-bonus stock-pill bad'; }
-      else { hsEl.textContent = '📦 Indkøber holder lageret · 30 %'; hsEl.className = 'hud-bonus stock-pill ok'; }
+      else { hsEl.textContent = '📦 Indkøber holder lageret · 15 %'; hsEl.className = 'hud-bonus stock-pill ok'; }
     }
     else if (sw.red > 0) { hsEl.textContent = '📦 ' + sw.red + ' vare' + (sw.red === 1 ? '' : 'r') + ' mangler'; hsEl.className = 'hud-bonus stock-pill bad'; }
     else if (sw.yellow > 0) { hsEl.textContent = '📦 ' + sw.yellow + ' vare' + (sw.yellow === 1 ? '' : 'r') + ' lave'; hsEl.className = 'hud-bonus stock-pill warn'; }
@@ -2379,10 +2379,10 @@ function showHelpModal() {
       <li><span>🚪</span><div><b>Interager med E:</b> Åbn og luk døre, køb virksomheder ved døren, betjen kassen/computeren/maskinen ved den gyldne ring, og tal med medarbejdere og kunder.</div></li>
       <li><span>🍋</span><div><b>Lemonadeboden – lav din egen lemonade:</b> Hylden bag boden er dit <b>lager</b> (10 citroner, 6 vand og 8 glas pr. kasse; bonusvarer 8 pr. kasse). <b>Venstre museklik</b> bruges til alt fysisk: tag en kasse fra hylden → sæt den ned (på disken eller fortovet) → åbn den → tag en citron, en vandflaske eller et glas. <b>Højre klik</b> på en kasse på hylden åbner den direkte på hylden – så kan du tage varer ud med venstre klik uden at flytte kassen (højre klik igen lukker den). Sæt glasset på <b>bakken</b> ved blenderen (4 pladser fra start), læg <b>1 citron + 1 vand</b> (og gerne bonusvarer) i blenderen → <b>Blend</b> → <b>4 portioner</b> lemonade → <b>Hæld op i glas</b> (ét glas pr. klik). Bonusvarer i kanden gælder alle 4 glas. I telefonen under <b>📦 Lager → 🏗️ Lageropgraderinger</b> kan du købe flere glaspladser ($50 pr. stk., op til 8) og en <b>ekstra blender</b> til $500, som spawner på disken ved siden af den første. <b>⚡ Specialminut:</b> Hvert 10. minut (rigtig tid) kommer et specialminut på 1 minut, hvor én kombination af to bonusvarer giver <b>2× pris</b> pr. glas. Kombinationen afsløres allerede <b>30 sekunder før</b> med et lille banner i toppen og en toast – og når minuttet starter, vises den stort på skærmen og bliver så mindre og bliver i toppen, indtil minuttet er slut. Specialminutter starter <b>ikke om natten eller tæt på lukketid</b> – de udskydes til næste gang, boden har åbent. <b>Ansatte i boden:</b> Produktionsmedarbejderen sætter tomme glas på bakken, blander 1 citron + 1 vand og hælder op i glassene – og Salgsmedarbejderen sælger de færdige glas til kunderne ved disken (samme pris som dit eget E-salg, men +2 %-salgsbonussen er kun for dine egne salg). De bruger kun råvarer, der faktisk er på lager – mangler der noget, siger de til. Når et glas er fyldt, sælger du det med <b>E</b>, når en kunde står ved disken. Leveringsfyren bærer nye kasser fra lastbilen direkte op på hylden.<br>I dine andre virksomheder kan du stadig arbejde selv ved den gyldne ring med <b>E</b>.<br><b>Salgsbonus:</b> Hvert lemonade, du selv sælger, øger din indkomst med <b>+2 %</b> – for altid! Bonussen lægges sammen (10 salg = +20 %, 50 salg = +100 %) og gælder både salg, automatisk omsætning og manuelt arbejde i alle virksomheder.</div></li>
       <li><span>📱</span><div><b>Telefonen (P):</b> Køb nye virksomheder, administrer medarbejdere og lager, se milepæle og overblik.</div></li>
-      <li><span>🚗</span><div><b>Bilvask (drive-in):</b> Biler kører selv ind gennem <b>porten</b> i facaden, vaskes i hallen og kører ud bagom. <b>Hver bil giver $120</b> – du skal ikke trykke på nogen knap. Der bruges 1 Bilshampoo, 2 Vand og 1 Glasrens pr. bil (alle $10/enhed). <b>Bonusvarer</b> (valgfrie, f.eks. Polermiddel +$24) sælges også pr. bil og giver deres bonus med det samme, så længe der er nok på lager. Flere bilvaskere gør bilen færdig hurtigere, og mere personale giver flere biler i timen.<br><b>🔧 Værksted / reparationsstation:</b> I venstre side af vaskehallen står en blå to-søjlet lift med en bil med åben motorhjelm. Gå hen til den <b>orange ring</b> foran motoren og tryk <b>E</b>: hver bil har en tilfældig reparationsopgave med <b>3 forskellige ting</b> (fx Skift olie, Skift luftfilter, Skift tændrør · Skift bremseklodser, Skift dæk, Skift støddæmper · Skift batteri, Skift generator, Fiks lygter · Fiks køler, Fiks varmeapparat, Skift rem · Fiks udstødning, Skift kobling, Skift rem · Fiks lygter, Skift viskerblade, Skift dæk m.fl.). Hvert E-tryk klarer én opgave, og når bilen er færdig, får du <b>${fmtMoney(REPAIR_PAY)}</b> (× salgsbonus). En ansat <b>Mekaniker</b> (plads 5, $2.500) klarer selv opgaverne automatisk – også i offline-beregningen og når du skipper natten. Indkøberens 30 % af overskuddet gælder også reparationerne.</div></li>
+      <li><span>🚗</span><div><b>Bilvask (drive-in):</b> Biler kører selv ind gennem <b>porten</b> i facaden, vaskes i hallen og kører ud bagom. <b>Hver bil giver $120</b> – du skal ikke trykke på nogen knap. Der bruges 1 Bilshampoo, 2 Vand og 1 Glasrens pr. bil (alle $10/enhed). <b>Bonusvarer</b> (valgfrie, f.eks. Polermiddel +$24) sælges også pr. bil og giver deres bonus med det samme, så længe der er nok på lager. Flere bilvaskere gør bilen færdig hurtigere, og mere personale giver flere biler i timen.<br><b>🔧 Værksted / reparationsstation:</b> I venstre side af vaskehallen står en blå to-søjlet lift med en bil med åben motorhjelm. Gå hen til den <b>orange ring</b> foran motoren og tryk <b>E</b>: hver bil har en tilfældig reparationsopgave med <b>3 forskellige ting</b> (fx Skift olie, Skift luftfilter, Skift tændrør · Skift bremseklodser, Skift dæk, Skift støddæmper · Skift batteri, Skift generator, Fiks lygter · Fiks køler, Fiks varmeapparat, Skift rem · Fiks udstødning, Skift kobling, Skift rem · Fiks lygter, Skift viskerblade, Skift dæk m.fl.). Hvert E-tryk klarer én opgave, og når bilen er færdig, får du <b>${fmtMoney(REPAIR_PAY)}</b> (× salgsbonus). En ansat <b>Mekaniker</b> (plads 5, $2.500) klarer selv opgaverne automatisk – også i offline-beregningen og når du skipper natten. Indkøberens 15 % af overskuddet gælder også reparationerne.</div></li>
       <li><span>👥</span><div><b>Medarbejdere (låses op, når du har fået $1.000):</b> Hver virksomhed har en fast række <b>nummererede pladser</b> efter virksomhedens egne roller: nr. 1 koster <b>$500</b>, nr. 2 $1.000, nr. 3 $1.500 osv. Der er kun to knapper: <b>Ansæt</b> og <b>Fyr</b> (gratis – pladsen kan genansættes til samme pris). Alle arbejder hele åbningstiden. <b>Løn:</b> Ingen timeløn – hver ansat får <b>2 % af virksomhedens daglige indtjening</b> (alt, hvad virksomheden tjener i dag, også bonusvarer). Beløbet vises som <b>"Skyldig løn"</b>, og du kan ikke bruge penge, så kontoen kommer under det. Lønnen udbetales automatisk ved midnat (eller når du bruger "Gem & skip natten").</div></li>
       <li><span>📦</span><div><b>Lager & indkøb:</b> Under <b>📦 Lager</b> er der to faner: <b>📦 Supplies</b> og <b>🏗️ Lageropgraderinger</b>. Hver virksomhed har <b>3 faste varer</b>, som driften kræver, plus <b>6 bonusvarer</b> (valgfrie), der sælges automatisk med virksomhedens salg og giver et fast bonusbeløb pr. solgt enhed. Vælg antal i det lille felt og tryk den store <b>Bestil</b>-knap – pengene trækkes straks, og lastbilen leverer efter ${DATA3D.STOCK_DELIVERY_MINUTES} spilminutter ved <b>LAGER</b>-området. Der er <b>ingen auto-genbestilling</b> som standard – du bestiller selv, medmindre du ansætter en <b>Indkøber</b> (se nedenfor). Grøn = god, gul = lavt lager, rød = næsten tom, grå = udsolgt. Ved lave faste varer vises en advarsel øverst til højre i 10 sekunder. Lageropgraderinger giver +25 % kapacitet pr. niveau (4 niveauer).</div></li>
-      <li><span>📦</span><div><b>Indkøber (supplier) – til hele imperiet:</b> Under <b>👥 Personale</b> kan du ansætte en indkøber for <b>$2.000</b>. Han køber automatisk de <b>3 faste varer</b> ind i alle dine virksomheder, når lageret er ved at løbe tør (bonusvarer køber han ikke – dem bestiller du selv). I stedet for timeløn tager han <b>30 % af overskuddet</b> – kun når der er overskud. I virksomheder med timeindtægt er overskuddet omsætning minus vareforbrug, faste udgifter og løn; ved lemonadesalg, bilvask og reparationer er det salget minus vareforbrug. Så han kan aldrig gøre en sund forretning underskudsagtig, og din +$/time falder højst med 30 % af fortjenesten. Gebyret trækkes direkte, og du kan se dagens gebyr og indkøb under Personale og i Oversigt. Mangler han penge (fx fordi der skal være til skyldig løn), siger han til og prøver igen, så snart der kommer penge ind. Du kan fyre ham igen med ét klik – allerede bestilte varer kommer stadig.</div></li>
+      <li><span>📦</span><div><b>Indkøber (supplier) – til hele imperiet:</b> Under <b>👥 Personale</b> kan du ansætte en indkøber for <b>$2.000</b>. Han køber automatisk de <b>3 faste varer</b> ind i alle dine virksomheder, når lageret er ved at løbe tør (bonusvarer køber han ikke – dem bestiller du selv). I stedet for timeløn tager han <b>15 % af overskuddet</b> – kun når der er overskud. I virksomheder med timeindtægt er overskuddet omsætning minus vareforbrug, faste udgifter og løn; ved lemonadesalg, bilvask og reparationer er det salget minus vareforbrug. Så han kan aldrig gøre en sund forretning underskudsagtig, og din +$/time falder højst med 15 % af fortjenesten. Gebyret trækkes direkte, og du kan se dagens gebyr og indkøb under Personale og i Oversigt. Mangler han penge (fx fordi der skal være til skyldig løn), siger han til og prøver igen, så snart der kommer penge ind. Du kan fyre ham igen med ét klik – allerede bestilte varer kommer stadig.</div></li>
       <li><span>🕗</span><div><b>Tid:</b> 1 spilledag = 20 min, 1 spiltime = 50 sek. Forretningerne har åbningstider og svingende efterspørgsel – natten er stille, men faste udgifter løber stadig. Ved midnat afregnes dagens løn.</div></li>
       <li><span>🌙</span><div><b>Valgfri "Gem & skip natten":</b> Når klokken bliver 20:00 og butikkerne lukker (til kl. 07:00), dukker en knap op nederst på skærmen: <b>🌙 Gem spillet & skip natten</b> (genvej <b>N</b>). Den er helt valgfri – du kan også bare lade tiden gå eller gøre noget andet om natten. Trykker du på den, gemmer spillet med det samme og regner natten igennem til næste morgen kl. 08:00 (løn, vareforbrug, faste udgifter og leverancer), så du vågner til en ny dag med åbne butikker.</div></li>
       <li><span>💾</span><div><b>Gemning:</b> Spillet gemmer automatisk. Er du væk, kører byen videre i op til 72 spiltimer.</div></li>
@@ -2499,7 +2499,7 @@ W3D.hooks = {
   carwashComplete: (info) => {
     const S = GAME.state; if (!info || !info.ok) return;
     const payout = info.payout, cogs = info.cogs, bonusAmt = info.bonusAmt || 0;
-    const fee = supplierProfitFee(payout - cogs); // indkøberens 30 % af bilens avance (betaling minus vareforbrug) – kun hvis overskud
+    const fee = supplierProfitFee(payout - cogs); // indkøberens 15 % af bilens avance (betaling minus vareforbrug) – kun hvis overskud
     S.bank += payout - fee - cogs; S.totalEarned += payout;
     addSupplierFee(fee);
     S.stats.cogsTotal = (S.stats.cogsTotal || 0) + cogs;
@@ -2509,7 +2509,7 @@ W3D.hooks = {
     const hl = GAME.hourLedger.carwash || (GAME.hourLedger.carwash = { rev: 0, exp: 0, net: 0, openHours: 0, cogs: 0, wages: 0, purchases: 0 });
     hl.rev += payout; hl.cogs = (hl.cogs || 0) + cogs; hl.exp += cogs + fee; hl.supplier = (hl.supplier || 0) + fee; hl.net += payout - fee - cogs;
     floatText('+' + fmtMoney(payout - fee), 'blue', 0);
-    if (fee > 0) floatText('📦 Indkøber −30 %: −' + fmtMoney(fee), 'red', 0);
+    if (fee > 0) floatText('📦 Indkøber −15 %: −' + fmtMoney(fee), 'red', 0);
     const bonusTxt = bonusAmt > 0.005 ? `⭐ Bonusvarer +${fmtMoney(bonusAmt)} · bil nr. ${S.stats.carwashCars}` : `Bilvask betalt · bil nr. ${S.stats.carwashCars}`;
     floatText(bonusTxt, 'green', 0);
     sfx.cash();
