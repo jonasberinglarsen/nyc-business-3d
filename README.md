@@ -102,8 +102,8 @@ Spillet gemmer automatisk i browserens `localStorage` (nøgle `nyc-biz-3d-v1`) �
 - **🍋 Salgsbonus:** Hvert lemonade, du **selv sælger**, øger **al din indkomst permanent med +2 %** (lægges sammen: 50 salg = +100 % = 2×). Gælder salg, automatisk omsætning, bonusvarer og manuelt arbejde.
 - **Ansatte:** I de øvrige virksomheder (Bilvask, Pizzeria, Bank …) producerer ansatte automatisk i åbningstiden (kapacitet efter bemanding), og uden ansatte er der en lille passiv drift (15 %). **Lemonadeboden er undtaget:** der kommer kun penge ind fra glas, som faktisk bliver lavet og solgt – af dig eller af dine ansatte i boden.
 - **Tid:** 1 spildag = 20 min, 1 spiltime = 50 sek. Ved hver timeafregning føres omsætning − vareforbrug − faste udgifter på kontoen.
-- **Offline-fremgang:** Er du væk, kører byen videre i op til **72 spiltimer** (inkl. vareforbrug, faste udgifter, løn ved midnat og leverancer).
-- **🌙 Valgfri "Gem spillet & skip natten":** Fra kl. 20:00 til 06:59 vises en knap nederst på skærmen (genvej **N**). Den gemmer spillet og regner natten igennem til næste morgen kl. 08:00 – inkl. lønudbetaling ved midnat.
+- **Offline-fremgang:** Er du væk, kører byen videre i op til **72 spiltimer** (inkl. vareforbrug, faste udgifter og leverancer – ingen løn at betale).
+- **🌙 Valgfri "Gem spillet & skip natten":** Fra kl. 20:00 til 06:59 vises en knap nederst på skærmen (genvej **N**). Den gemmer spillet og regner natten igennem til næste morgen kl. 08:00.
 
 ---
 
@@ -121,18 +121,16 @@ Hver virksomhed har en **fast, nummereret række pladser**:
 Under **👥 Personale** (øverst, over virksomhedens egne pladser) kan du ansætte én fælles **Indkøber (supplier)** for **$2.000**:
 
 - **Køber varer for dig – for sine egne penge:** Han holder automatisk øje med lageret i **alle dine virksomheder** og bestiller de **3 faste varer**, når lageret er ved at løbe tør (samme 45 spilminutters leveringstid som når du bestiller selv – i lemonadeboden bærer leveringsfyren kasserne op på hylden). **Bonusvarer køber han ikke** – dem bestiller du stadig selv i 📦 Lager → Supplies.
-- **Ingen indkøbsgebyr og ingen timeløn:** Han betaler selv de varer, han bestiller – din konto, din lønreserve og din **+$/time** bliver slet ikke rørt. Du betaler kun de **$2.000** at ansætte ham, og han tager ikke noget af salget, reparationerne eller timeindtægten (hverken live, offline eller når du skipper natten). I telefonen under Personale kan du se, hvor meget han har købt ind for i dag (“Indkøb i dag” – betalt af indkøberen selv).
+- **Ingen indkøbsgebyr og ingen timeløn:** Han betaler selv de varer, han bestiller – din konto og din **+$/time** bliver slet ikke rørt. Du betaler kun de **$2.000** at ansætte ham, og han tager ikke noget af salget, reparationerne eller timeindtægten (hverken live, offline eller når du skipper natten). I telefonen under Personale kan du se, hvor meget han har købt ind for i dag (“Indkøb i dag” – betalt af indkøberen selv).
 - **Ingen nag om lageret:** Har du en indkøber, holder han lageret, så de gule/røde “bestil mere”-advarsler og HUD-pillen skifter til “📦 Indkøber holder lageret”.
 - **Lemonadeboden:** Fordi salget går hurtigt, fylder han op til lagerkapaciteten (dog højst 21 kasser på hylden, så der er plads til bonusvarer) og bestiller allerede, når der er 80 % tilbage – så Produktions- og Salgsmedarbejderen kan blive ved med at arbejde.
 - **Fyr:** Knappen **Fyr** er gratis; han køber derefter ikke længere varer for dig, og du bestiller selv igen. Bestillinger, der allerede er på vej, bliver leveret alligevel. Du kan ansætte ham igen for $2.000.
 
-### 💼 Løn: 2 % af dagens indtjening i alt (ikke pr. ansat)
+### 💼 Løn: Ingen løn – kun ansættelsesprisen
 
-- **Ingen timeløn.** En virksomhed med mindst én ansat betaler **2 % af sin daglige indtjening i alt** – uanset om der er 1 eller 6 ansatte (al omsætning i dag, inkl. bonusvarer og bilvaskens biler). Har virksomheden ingen ansatte, er lønnen $0.
-- Beløbet vises som **"Skyldig løn"** (pr. virksomhed og i alt) og **udbetales automatisk ved midnat** – eller når du bruger "Gem & skip natten".
-- **Penge reserveres:** Du kan ikke købe virksomheder, bestille varer, opgradere lageret eller ansætte, hvis kontoen dermed kommer under den skyldige løn. (Fyring koster ingenting.)
-- Ved midnat nulstilles dagens indtjening, og en ny dag starter.
-- Eksempel: Tjener Bilvask $2.000 på en dag med 4 ansatte, er lønnen 2 % = **$40 i alt** (ikke 4 × $40).
+- **Ingen løn, ingen timeløn og ingen procent af indtjeningen:** Medarbejderne koster kun **ansættelsesprisen én gang** (plads 1 = $500, 2 = $1.000, 3 = $1.500 osv.). Der trækkes ikke 2 % eller andre beløb fra virksomhedens indtjening, og der er ingen lønudbetaling ved midnat.
+- **Ingen lønreservation:** Du kan frit bruge dine penge – der reserveres ikke noget til løn. (Fyring koster ingenting.)
+- Ved midnat nulstilles dagens indtjening, og en ny dag starter (stadig uden løn at betale).
 
 ### Sådan påvirker medarbejderne driften
 
@@ -184,14 +182,14 @@ Hver virksomhed har præcis **9 varer**:
 - **Faste varer pr. bil:** 1 Bilshampoo, 2 Vand, 1 Glasrens (alle $10/enhed).
 - **Bonusvarer pr. bil:** 1 stk. af hver bonusvare på lager → fast bonus (Polermiddel +$24, Bilvoks +$18, Dækglans +$12, Rudeafvisende +$14, Keramisk forsegling +$30, Luftfriskner +$8).
 - Lageret starter med 20 Bilshampoo, 40 Vand, 20 Glasrens og 0 bonusvarer (kapacitet 150).
-- Faste udgifter: $30/time. Løn: 2 % af bilvaskens daglige indtjening i alt (når bilvasken har ansatte – ikke pr. ansat).
+- Faste udgifter: $30/time. Ingen løn til medarbejderne (de koster kun ansættelsesprisen).
 
 ### 🔧 Reparationsstation / værksted (i venstre side af vaskehallen)
 
 - **Modellen:** En blå **to-søjlet lift** med en klassisk bil med **åben motorhjelm** og synligt motorrum, rødt værktøjsskab, dækstakke, olietønder og plakater – bygget af de samme simple kasser/cylindre som resten af spillet. Bilens farve og nummer skifter for hver bil.
 - **Sådan bruger du den:** Gå hen til den **orange ring** foran motoren og tryk **E**. Der står en tilfældig bil på liften med en reparationsopgave på **3 forskellige ting** – der er 8 forskellige serviceopgaver og 15 forskellige delopgaver (olie, luftfilter, tændrør, batteri, generator, lygter, bremseklodser, dæk, støddæmper, køler, varmeapparat, rem, udstødning, kobling og viskerblade).
 - Hvert **E**-tryk klarer én opgave (med lyd, grøn bekræftelse og gnister ved motoren). Når alle 3 opgaver er klaret, sænkes liften, bilen er repareret, og du får **$150** (× din salgsbonus). Har du en indkøber, tager han ikke noget af reparationerne – han betaler selv varerne.
-- **Ansatte:** En **Mekaniker** (plads 5 i Bilvask, $2.500) klarer selv opgaverne automatisk – ca. én opgave hver 1,6 sek. – mens han står ved liften med sit værktøj. Du kan stadig hjælpe med E ved siden af. Reparationerne tæller med i bilvaskens daglige indtjening (og dermed i løn), og når du er væk / skipper natten, regnes de med i offline-indtjeningen. Med Premium-opgraderingen giver hvert fiks $300 i stedet for $150.
+- **Ansatte:** En **Mekaniker** (plads 5 i Bilvask, $2.500) klarer selv opgaverne automatisk – ca. én opgave hver 1,6 sek. – mens han står ved liften med sit værktøj. Du kan stadig hjælpe med E ved siden af. Reparationerne tæller med i bilvaskens daglige indtjening, og når du er væk / skipper natten, regnes de med i offline-indtjeningen. Med Premium-opgraderingen giver hvert fiks $300 i stedet for $150.
 - **Åbningstid:** Værkstedet følger Bilvaskens åbningstid. Kommer der en bil lige før lukketid, står den på liften til næste morgen.
 
 ### ✨ Premium-opgradering af Bilvask ($15.000)
@@ -212,9 +210,9 @@ Hver virksomhed har præcis **9 varer**:
 Fire store faner: **🏢 Virksomheder**, **👥 Personale**, **📦 Lager**, **📊 Oversigt**.
 
 - **🏢 Virksomheder:** Enkel liste – køb med ét klik, se åbningstider, status og forventet netto pr. time.
-- **👥 Personale:** Øverst står **Indkøber (supplier)** (ansæt/fyr til $2.000 · betaler selv varerne · ingen gebyr · dagens indkøb). Vælg derefter virksomhed (chips), se dagens indtjening og skyldig løn, og brug **Ansæt** / **Fyr** på de nummererede pladser.
+- **👥 Personale:** Øverst står **Indkøber (supplier)** (ansæt/fyr til $2.000 · betaler selv varerne · ingen gebyr · dagens indkøb). Vælg derefter virksomhed (chips), se dagens indtjening, og brug **Ansæt** / **Fyr** på de nummererede pladser (ingen løn).
 - **📦 Lager:** Vælg virksomhed, skift mellem **📦 Supplies** og **🏗️ Lageropgraderinger**. Hver vare har ét stort **Bestil**-felt med antal.
-- **📊 Oversigt:** Dit imperium, dagens indtjening, skyldig løn, netto pr. time, ansatte, indkøber (hvis ansat – gratis, betaler selv varerne), vejr og lemonade-bonus. Milepæle og "Styr spillet" ligger bag "Vis mere".
+- **📊 Oversigt:** Dit imperium, dagens indtjening, netto pr. time, ansatte, indkøber (hvis ansat – gratis, betaler selv varerne), vejr og lemonade-bonus. Milepæle og "Styr spillet" ligger bag "Vis mere".
 
 ---
 
@@ -235,16 +233,15 @@ Fire store faner: **🏢 Virksomheder**, **👥 Personale**, **📦 Lager**, **�
 | `engine3d.js` | Procedurale figurer: personer, biler, møbler, maskiner, teksturer |
 | `interiors3d.js` | Interiører til alle 12 virksomheder + lemonadeboden, arbejdsstationer, LAGER-områder |
 | `world3d.js` | Gader, himmel/vejr, skyline, trafik, fodgængere, interior-NPC-runtime (medarbejdere/kunder), bilvask-FSM, leveringslastbiler |
-| `game3d.js` | Spiltilstand, gemning/migration/offline, controller, økonomi, **medarbejdere (faste pladser, 2 % løn, skyldig løn-reservation)**, **lager/indkøb/bonusvarer**, telefon-UI, HUD, lyd, milepæle |
+| `game3d.js` | Spiltilstand, gemning/migration/offline, controller, økonomi, **medarbejdere (faste pladser, ingen løn)**, **lager/indkøb/bonusvarer**, telefon-UI, HUD, lyd, milepæle |
 
 ### Teknisk (til nysgerrige)
 
 - **Ingen moduler:** Alle scripts er klassiske `<script src>`-filer, så spillet virker offline ved dobbeltklik på `index.html`.
 - **Roller:** I `data3d.js` er hver rolle `R(id, navn, behov, gammel_løn, vægt, opgave, U(tøj…), chef?)`. Der er ingen `Rengøringsmedarbejder` (en evt. `cleaner`-rolle filtreres væk) – pladserne følger virksomhedens egne roller i rækkefølge. `def.roles[i].share = vægt / sum(vægte)`, og `def.slots` er den faste pladsrække: `{ roleId, price: 500 × (nr.) }`.
 - **Varer:** `I(navn, indkøbspris, forbrug pr. aktiv time, kritisk?, { bonus, perCarQty, startQty, reorder, red })`. `def.requiredItems` = de 3 kritiske, `def.bonusItems` = de 6 med `bonus > 0`. `def.cogsRef` = vareforbrug for faste varer pr. aktiv time.
-- **Konstanter:** `SECONDS_PER_GAME_HOUR` (50), `START_MINUTES` (480), `START_BANK` (25), `OFFLINE_CAP_HOURS` (72), `EMPLOYEE_UNLOCK_BIZ` (`'carwash'`), `STOCK_DELIVERY_MINUTES` (45), `STOCK_UPGRADE_MAX` (4), `SLOT_BASE_PRICE` (500), `EMPLOYEE_PROFIT_SHARE` (0,02).
-- **Løn:** `S.todayRevenue[virksomhed]` opsummerer dagens bruttoindtjening. `owedWagesNow() = Σ (0,02 × todayRevenue for virksomheder med mindst én ansat − ellers 0)` (2 % i alt, ikke pr. ansat). `settleDailyWages()` kaldes ved midnat (både i `advanceClock`, `simulateOffline` og `skipNight`) og trækker `min(total, konto)`.
-- **Reservation:** `spendBlocked(cost)` blokerer køb, hvis `konto − cost < owedWagesNow()`.
+- **Konstanter:** `SECONDS_PER_GAME_HOUR` (50), `START_MINUTES` (480), `START_BANK` (25), `OFFLINE_CAP_HOURS` (72), `EMPLOYEE_UNLOCK_BIZ` (`'carwash'`), `STOCK_DELIVERY_MINUTES` (45), `STOCK_UPGRADE_MAX` (4), `SLOT_BASE_PRICE` (500), `EMPLOYEE_PROFIT_SHARE` (0).
+- **Løn:** Ingen løn til medarbejderne – de koster kun ansættelsesprisen én gang. `EMPLOYEE_PROFIT_SHARE = 0`, `wageRateFor()` returnerer 0, `owedWagesNow()` er altid 0, og `spendBlocked(cost)` blokerer derfor aldrig. `settleDailyWages()` kaldes stadig ved midnat for at nulstille dagens tal, men udbetaler 0.
 - **RNG:** `mulberry32`-baseret deterministisk generator til verden og vejr.
 - **Migration af gamle gemninger:** Gamle medarbejderlister (med `roleId`/`level`/`task`/`shift`) mappes over på de faste pladser efter rolle; gamle lagerbeholdninger med et andet varelayout nulstilles til standard (lager-niveau og evt. gyldige bestillinger bevares).
 
@@ -258,5 +255,5 @@ Fire store faner: **🏢 Virksomheder**, **👥 Personale**, **📦 Lager**, **�
 - **Lagerforbrug er kontinuerligt** (pr. aktiv time) og ikke knyttet til enkelte kunde-NPC'er; manuelt arbejde bruger derfor også en lille vareportion.
 - **Bilvaskens biler i 3D** er drevet af en simpel tilstandsautomat (ankomst → port åbner → kør ind → vask → kør ud), ikke fysisk bilkørsel.
 - **Medarbejderne** følger enkle ruter/stationer og har ikke avanceret pathfinding (kan gå gennem hinanden).
-- **Løn** beregnes på **bruttoindtjening** (omsætning), ikke overskud, og afregnes først ved midnat – "Skyldig løn" kan derfor vokse i løbet af dagen.
+- **Løn:** Der er ingen løbende løn til medarbejderne – de koster kun ansættelsesprisen én gang (ingen "skyldig løn" og ingen lønreservation).
 - **Test:** Spillogikken (pladser, ansæt/fyr, lønreservation, midnatsafregning, bonusvarer, bilvask pr. bil, lagerbestilling med straks betaling og 45 min levering, advarsler i 10 sek., gem/indlæs og gammel-save-migration) er automatisk gennemtestet i headless Chrome, og udseendet er verificeret via skærmbilleder; den faktiske billedhastighed afhænger af computerens grafik.
