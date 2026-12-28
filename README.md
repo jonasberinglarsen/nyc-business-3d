@@ -30,6 +30,7 @@ Spillet er en **ny, selvstændig 3D-version** i sin egen mappe (`nyc-business-3d
 | **Esc** | Frigør musen (lukker også telefonen) |
 | **M** | Lyd til/fra |
 | **H** | Vis guide |
+| **N** | (Valgfrit, kun kl. 20:00–06:59) Gem spillet og skip natten til kl. 08:00 – kan også klikkes med knappen nederst på skærmen |
 
 ---
 
@@ -71,6 +72,7 @@ Spillet er en **ny, selvstændig 3D-version** i sin egen mappe (`nyc-business-3d
 - **Timeafregning:** Hver hele time kommer en toast med omsætning, vareforbrug og netto. Pengene føres løbende på kontoen.
 - **14 milepæle** guider dig fra første lemonadesalg til at eje alle 12 virksomheder. Når alle 12 er dine, vises sejrsskærmen.
 - **Offline-fremgang:** Er du væk, kører byen videre i op til **72 spiltimer** (inkl. vareforbrug, løn, auto-genbestilling og leverancer).
+- **🌙 Valgfri "Gem & skip natten":** Når klokken bliver 20:00 og butikkerne lukker (frem til kl. 07:00), dukker en knap op nederst på skærmen: **"🌙 Gem spillet & skip natten"** (genvej **N**). Det er helt frivilligt – du kan også bare lade natten gå eller gøre noget andet. Trykker du på den, gemmer spillet øjeblikkeligt og regner natten igennem til næste morgen kl. 08:00 (løn, vareforbrug, faste udgifter, auto-indkøb og leverancer), hvorefter du vågner til en ny dag med åbne butikker og en toast med nattens nettoresultat. Knappen forsvinder om dagen og efter et skip.
 - **Nyt spil / slet gemning** kan gøres fra startskærmen.
 
 ---

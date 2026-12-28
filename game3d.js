@@ -542,6 +542,58 @@ function simulateOffline(elapsedMs) {
   return { gain: S.bank - before, gameMinutes: deltaMin, realSeconds: elapsedMs / 1000, capped: (elapsedMs / 1000) * 1.2 > DATA3D.OFFLINE_CAP_HOURS * 60 };
 }
 
+/* ------------------------------ skip natten --------------------------- */
+// Knappen vises kun om natten / når butikkerne har lukket (kl. 20:00–06:59) – og er helt valgfri.
+// Den gemmer spillet og regner natten igennem til næste morgen kl. 08:00 (løn, vareforbrug, faste udgifter, auto-indkøb og leverancer).
+function canSkipNight() {
+  if (!GAME.started) return false;
+  const h = dayInfo(GAME.state.totalMinutes).hour;
+  return h >= 20 || h < 7;
+}
+function skipNightTarget() {
+  const S = GAME.state; const di = dayInfo(S.totalMinutes);
+  const dayStart = Math.floor(S.totalMinutes / 1440) * 1440;
+  if (di.hour < 7) return dayStart + 8 * 60;             // tidlig morgen → samme dag kl. 08:00
+  return dayStart + 1440 + 8 * 60;                        // aften/nat → næste dag kl. 08:00
+}
+function skipNight() {
+  const S = GAME.state;
+  if (!GAME.started || GAME.modalOpen || GAME.phoneOpen) return false;
+  if (!canSkipNight()) { sfx.deny(); return false; }
+  const startMin = S.totalMinutes; const target = skipNightTarget();
+  if (!(target > startMin + 1)) return false;
+  const before = S.bank;
+  // ---- regn natten igennem (samme motor som offline-beregningen), uden toast-spam ----
+  const wasQuiet = GAME.simQuiet; GAME.simQuiet = true;
+  let cur = startMin, guard = 0;
+  while (cur < target - 1e-6 && guard++ < 80) {
+    const nextB = (Math.floor(cur / 60 + 1e-9) + 1) * 60; const step = Math.min(target, nextB) - cur; const hour = Math.floor(cur / 60) % 24;
+    accrueHour(hour, step / 60); cur += step; S.totalMinutes = cur;
+    autoRestockAll(); finalizeOrdersUntil(cur);
+  }
+  GAME.simQuiet = wasQuiet;
+  // Leverancer, der var på vej i 3D-verdenen, gøres færdige uden for skærmen
+  for (const def of BIZ) {
+    if (!S.owned[def.id]) continue;
+    for (const o of stockOf(def.id).orders.slice()) {
+      if (o.status === 'truck' || o.status === 'unloading') completeOrder(def.id, o.id, Math.max(o.eta, target));
+    }
+  }
+  S.totalMinutes = target; GAME.hourLedger = {}; GAME.lastHour = null;
+  if (W3D.clearDeliveries) W3D.clearDeliveries();
+  // Ryd lemonadekøen fra i nat, så morgenen starter friskt
+  if (W3D.lemonade) { for (const c of W3D.lemonade.customers) scene.remove(c.p.group); W3D.lemonade.customers = []; W3D.lemonade.spawnTimer = 1.0; }
+  refreshAllStockVisuals();
+  updateWeather();
+  try { W3D.updateEnvironment(0.016, performance.now() / 1000, dayInfo(S.totalMinutes).hm, { x: player.x, y: player.y, z: player.z }); } catch (e) {}
+  const gain = S.bank - before; const nd = dayInfo(S.totalMinutes); const hours = (target - startMin) / 60;
+  save(); // gem spillet med det samme
+  updateHUD();
+  sfx.tone(659, 0.22, 'triangle', 0.045, 0); sfx.tone(880, 0.34, 'triangle', 0.045, 0.15);
+  toast(`<div class="toast-ico">🌅</div><div><b>Godmorgen – natten er sprunget over! Dag ${nd.day} kl. ${fmtHM(nd.hour, nd.minute)}</b><span>Spillet blev gemt. Byen har regnet løn, vareforbrug, faste udgifter, auto-indkøb og leverancer for ${fmtPlain(hours, 1)} timer: netto <b>${fmtSigned(gain)}</b>. Butikkerne åbner igen – god fornøjelse!</span></div>`, gain >= 0 ? 'teal' : 'red');
+  return true;
+}
+
 /* ------------------------------ player -------------------------------- */
 const player = { x: SPAWN.x, y: GROUND, z: SPAWN.z, yaw: SPAWN.yaw, pitch: SPAWN.pitch };
 function collidesAt(x, z, r) {
@@ -1167,6 +1219,8 @@ function updateHUD() {
   const staffEl = $('staffText');
   if (!S.unlocked) { staffEl.textContent = 'Lås op ved at købe Bilvask'; staffEl.className = 'locked'; }
   else { const n = staffCountAll(); staffEl.textContent = n > 0 ? n + ' ansat' + (n === 1 ? '' : 'e') + ' · administrer via telefon (P)' : 'Låst op! Ansæt via telefon (P) → Personale'; staffEl.className = 'unlocked'; }
+  const skipBtn = $('skipNightBtn');
+  if (skipBtn) skipBtn.classList.toggle('hidden', !(GAME.started && !GAME.modalOpen && !GAME.phoneOpen && canSkipNight()));
   const hsEl = $('hudStock');
   if (hsEl) {
     const sw = stockWarnSummary();
@@ -1212,6 +1266,7 @@ function bindEvents() {
     const tag = document.activeElement && document.activeElement.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey) { toggleMute(); return; }
+    if (e.code === 'KeyN' && GAME.started && !GAME.phoneOpen && !GAME.modalOpen) { e.preventDefault(); sfx.init(); skipNight(); return; }
     if (e.code === 'KeyP' || e.code === 'Tab') {
       if (GAME.started && !GAME.modalOpen) { e.preventDefault(); sfx.init(); togglePhone(); }
       return;
@@ -1269,6 +1324,7 @@ function bindEvents() {
   // top buttons
   $('muteBtn').addEventListener('click', () => { sfx.init(); toggleMute(); });
   $('helpBtn').addEventListener('click', () => { sfx.init(); showHelpModal(); });
+  $('skipNightBtn').addEventListener('click', () => { sfx.init(); skipNight(); });
   // start overlay
   $('btnContinue').addEventListener('click', () => { sfx.init(); startFromOverlay(false); });
   $('btnNewGame').addEventListener('click', () => { sfx.init(); startFromOverlay(true); });
@@ -1305,6 +1361,7 @@ function showHelpModal() {
       <li><span>👥</span><div><b>Medarbejdere (låses op ved køb af Bilvask):</b> Under <b>Personale</b> ansætter og fyrer du medarbejdere pr. virksomhed. Hver medarbejder har navn, rolle, løn, produktivitet, erfaring, opgave og arbejdstid. Du kan forfremme til <b>Erfaren</b> og <b>Leder</b>. Lønnen trækkes kun for medarbejdere på vagt, mens virksomheden har åbent – og kun medarbejdere på vagt tæller med i bemandingen.</div></li>
       <li><span>📦</span><div><b>Lager & indkøb:</b> Hver virksomhed har sit eget lager med varer, kapacitet, indkøbspriser og forbrug. Bestil 10, 25, 50, 100 eller et selvvalgt antal under <b>📦 Lager</b>. Leverancer ankommer med lastbil efter ${DATA3D.STOCK_DELIVERY_MINUTES} spilminutter og aflæsses ved virksomhedens <b>LAGER</b>-område. Grøn = god beholdning, gul = lavt lager, rød = næsten tom, grå = udsolgt. Udsolgte nødvendige varer (⭐) stopper eller begrænser driften. Slå <b>auto-genbestilling</b> til/fra pr. vare, og opgrader lageret for +25 % kapacitet. Lagerkøb er penge bundet i beholdning – først når varerne bruges/sælges, registreres de som <b>vareforbrug</b> (udgift).</div></li>
       <li><span>🕗</span><div><b>Tid:</b> 1 spilledag = 20 min, 1 spiltime = 50 sek. Forretningerne har åbningstider og svingende efterspørgsel – natten er stille, men faste udgifter løber stadig.</div></li>
+      <li><span>🌙</span><div><b>Valgfri "Gem & skip natten":</b> Når klokken bliver 20:00 og butikkerne lukker (til kl. 07:00), dukker en knap op nederst på skærmen: <b>🌙 Gem spillet & skip natten</b> (genvej <b>N</b>). Den er helt valgfri – du kan også bare lade tiden gå eller gøre noget andet om natten. Trykker du på den, gemmer spillet med det samme og regner natten igennem til næste morgen kl. 08:00 (løn, vareforbrug, faste udgifter, auto-indkøb og leverancer), så du vågner til en ny dag med åbne butikker.</div></li>
       <li><span>💾</span><div><b>Gemning:</b> Spillet gemmer automatisk. Er du væk, kører byen videre i op til 72 spiltimer.</div></li>
     </ul>
     <button class="cta" type="button" data-mact="close">Fortsæt</button>`);

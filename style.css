@@ -118,6 +118,11 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 #pointerHint { position: absolute; left: 50%; top: 118px; transform: translateX(-50%); padding: 8px 16px; border-radius: 99px; background: rgba(8, 13, 28, 0.86); border: 1px solid rgba(255, 207, 92, 0.4); font-size: 12px; font-weight: 700; color: #ffe6b0; white-space: nowrap; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); animation: pulseHint 1.6s ease-in-out infinite; }
 @keyframes pulseHint { 0%, 100% { opacity: 0.78; } 50% { opacity: 1; } }
 
+#skipNightBtn { position: absolute; left: 50%; bottom: 174px; transform: translateX(-50%); z-index: 45; display: inline-flex; align-items: center; gap: 7px; padding: 11px 18px; border-radius: 99px; border: 1px solid rgba(160, 190, 255, 0.5); background: linear-gradient(180deg, rgba(22, 32, 74, 0.96), rgba(8, 12, 32, 0.96)); color: #eaf1ff; font-size: 13.5px; font-weight: 900; letter-spacing: 0.01em; white-space: nowrap; cursor: pointer; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 207, 92, 0.18), 0 0 26px rgba(120, 160, 255, 0.28); pointer-events: auto; animation: skipNightFloat 2.8s ease-in-out infinite; transition: transform 0.12s ease, box-shadow 0.15s ease, background 0.15s ease; }
+#skipNightBtn small { font-size: 9.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #ffcf5c; padding: 2px 7px; border-radius: 99px; border: 1px solid rgba(255, 207, 92, 0.35); background: rgba(255, 207, 92, 0.1); }
+#skipNightBtn:hover { background: linear-gradient(180deg, rgba(36, 52, 112, 0.98), rgba(12, 18, 46, 0.98)); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 207, 92, 0.45), 0 0 34px rgba(140, 180, 255, 0.45); }
+#skipNightBtn:active { transform: translateX(-50%) scale(0.96); }
+@keyframes skipNightFloat { 0%, 100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-4px); } }
 #fadeOverlay { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.35s ease; }
 #fadeOverlay.on { opacity: 1; }
 
@@ -331,6 +336,7 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
   .hud-card.weather { display: none; }
   .hud-bottom-left { max-width: 70vw; }
   #interactPrompt { bottom: 150px; }
+  #skipNightBtn { bottom: 212px; font-size: 12px; padding: 10px 15px; }
 }
 #touchWarn { position: absolute; inset: 0; z-index: 200; display: grid; place-items: center; padding: 30px; text-align: center; background: #050912; color: #ffe29a; font-size: 15px; line-height: 1.5; }
 #touchWarn:not(.hidden) { display: grid; }
