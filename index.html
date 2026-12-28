@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NYC Business 3D – First Person New York</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗽</text></svg>" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div id="game-root">
+  <div id="viewport"></div>
+
+  <!-- ── Loading ─────────────────────────────────────────────── -->
+  <div id="loading" class="overlay open">
+    <div class="load-box">
+      <div class="load-logo">🗽</div>
+      <h1>NYC BUSINESS 3D</h1>
+      <p id="loadStep">Bygger New York …</p>
+      <div class="load-bar"><i id="loadBar"></i></div>
+    </div>
+  </div>
+
+  <!-- ── Start / intro overlay ──────────────────────────────── -->
+  <div id="startOverlay" class="overlay">
+    <div class="panel start-panel">
+      <div class="badge">First Person · Open World · New York</div>
+      <h1 class="start-title">NYC BUSINESS <span>3D</span></h1>
+      <p class="story">Du er lige flyttet hjemmefra til New York med <b>$25</b> i lommen. Foran dig ligger en pulserende avenue med skyskrabere, taxaer og mennesker. Din første forretning er en lille <b>lemonadebod</b> på fortovet – og drømmen er at ende som ejer af hele byens forretningsliv.</p>
+      <div class="controls-grid">
+        <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Gå</span></div>
+        <div><kbd>🖱️</kbd><span>Kig rundt</span></div>
+        <div><kbd>Skift</kbd><span>Løb</span></div>
+        <div><kbd>Mellemrum</kbd><span>Hop</span></div>
+        <div><kbd>E</kbd><span>Interager / åbn døre / tal</span></div>
+        <div><kbd>P</kbd><span>Telefon (køb, personale)</span></div>
+        <div><kbd>Esc</kbd><span>Frigør musen</span></div>
+        <div><kbd>M</kbd><span>Lyd til/fra</span></div>
+      </div>
+      <ul class="how">
+        <li><span>🍋</span><div><b>Start bag lemonadeboden.</b> Vent på kunder og tryk <b>E</b> for at sælge. <b>Hvert solgte lemonade øger din indkomst med +2 %</b> (for altid!) – køb derefter Bilvask, Pizzeria og resten via telefonen (<b>P</b>).</div></li>
+        <li><span>🚪</span><div><b>Gå ind i dine virksomheder.</b> Hver bygning kan udforskes indefra – gå rundt mellem møbler, maskiner og mennesker.</div></li>
+        <li><span>👥</span><div><b>Medarbejdersystemet låses op, når du køber Bilvask.</b> Derefter kan du ansætte, forfremme og administrere medarbejdere i alle virksomheder via telefonens Personale-app – og bestille varer under 📦 Lager.</div></li>
+      </ul>
+      <div class="start-actions">
+        <button id="btnContinue" class="cta" type="button" hidden>Fortsæt spillet</button>
+        <button id="btnNewGame" class="cta" type="button">Start nyt liv i New York</button>
+        <button id="btnResetSave" class="cta cta-ghost" type="button" hidden>Slet gemning og start forfra</button>
+      </div>
+      <p class="hint">Spillet gemmer automatisk i denne browser · Kræver mus og tastatur · Tid: 1 spilledag = 20 min, 1 spiltime = 50 sek</p>
+    </div>
+  </div>
+
+  <!-- ── HUD ─────────────────────────────────────────────────── -->
+  <div id="hud" class="hidden">
+    <div class="hud-top-left">
+      <div class="hud-card bank">
+        <span class="hl">Forretningskonto</span>
+        <div class="hv"><b id="hudBank">$25</b><em id="hudRate">+$0/time</em></div>
+        <span id="hudBonus" class="hud-bonus">🍋 Salgsbonus +0 % indkomst</span>
+      </div>
+      <div class="hud-card time">
+        <span class="hl" id="hudDay">Dag 1 · New York</span>
+        <div class="hv"><b id="hudClock">08:00</b><em id="hudPhase">🚇 Morgenrush</em></div>
+        <div class="hud-bar"><i id="hudHourFill"></i></div>
+      </div>
+      <div class="hud-card weather">
+        <span class="hl">Vejr</span>
+        <div class="hv"><b id="hudWeather">☀️ Klart</b><em id="hudTemp">18°</em></div>
+        <span id="hudStock" class="hud-bonus stock-pill ok">📦 Lager OK</span>
+      </div>
+    </div>
+    <div class="hud-top-right">
+      <button id="phoneBtn" class="hud-btn" type="button" title="Telefon (P)">📱<span>Telefon</span></button>
+      <button id="muteBtn" class="hud-btn" type="button" title="Lyd til/fra (M)">🔊</button>
+      <button id="helpBtn" class="hud-btn" type="button" title="Guide">❓</button>
+    </div>
+
+    <div id="crosshair"><i></i></div>
+    <div id="locationTag"></div>
+    <div id="interactPrompt" class="hidden"><kbd>E</kbd><span id="interactText"></span></div>
+
+    <div class="hud-bottom-left">
+      <div class="objective-card" id="objectiveCard">
+        <span class="hl">🎯 Næste mål</span>
+        <b id="objectiveText">Læs guiden</b>
+        <span id="objectiveSub"></span>
+      </div>
+      <div class="staff-card" id="staffCard">
+        <span class="hl">👥 Personale</span>
+        <b id="staffText">Lås op ved at købe Bilvask</b>
+      </div>
+    </div>
+    <div class="hud-bottom-right" id="controlsHint">
+      <span><kbd>WASD</kbd> Gå</span><span><kbd>Skift</kbd> Løb</span><span><kbd>Mellemrum</kbd> Hop</span><span><kbd>E</kbd> Interager</span><span><kbd>P</kbd> Telefon</span><span><kbd>Esc</kbd> Mus</span>
+    </div>
+    <div id="pointerHint" class="hidden">🖱️ Klik i spillet for at låse musen og fortsætte · eller tryk <kbd>P</kbd> for telefonen</div>
+    <div id="fadeOverlay"></div>
+  </div>
+
+  <!-- ── Floating money/notifications ────────────────────────── -->
+  <div id="floaters"></div>
+  <div id="toasts" class="toasts"></div>
+
+  <!-- ── Phone overlay ───────────────────────────────────────── -->
+  <div id="phoneOverlay" class="overlay phone-overlay">
+    <div class="phone">
+      <div class="phone-notch"></div>
+      <div class="phone-status">
+        <span id="phoneClock">08:00</span>
+        <span class="phone-title">NYC Business OS</span>
+        <span id="phoneBank">$25</span>
+      </div>
+      <div class="phone-apps" id="phoneApps">
+        <button type="button" data-app="biz" class="active">🏢 Virksomheder</button>
+        <button type="button" data-app="staff">👥 Personale</button>
+        <button type="button" data-app="stock">📦 Lager</button>
+        <button type="button" data-app="overview">📊 Oversigt</button>
+      </div>
+      <div class="phone-body" id="phoneBody"></div>
+      <div class="phone-footer">
+        <span id="phoneFooterHint">Tryk P eller Esc for at lukke telefonen</span>
+        <button type="button" id="phoneClose" class="cta cta-small">Luk</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Generic modal ───────────────────────────────────────── -->
+  <div id="modalOverlay" class="overlay">
+    <div class="panel" id="modalPanel"></div>
+  </div>
+
+  <!-- ── Touch warning ───────────────────────────────────────── -->
+  <div id="touchWarn" class="hidden">Dette 3D-spil kræver et fysisk tastatur og en mus. Åbn det på en computer i Chrome eller Edge.</div>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="data3d.js"></script>
+<script src="engine3d.js"></script>
+<script src="interiors3d.js"></script>
+<script src="world3d.js"></script>
+<script src="game3d.js"></script>
+</body>
+</html>
