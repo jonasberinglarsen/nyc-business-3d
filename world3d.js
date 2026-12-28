@@ -405,7 +405,8 @@ function mkAmbientBuilding(cx, frontZ, w, d, h, side, seed, store) {
 
 function buildAmbientCity() {
   // south-west: lemonade backdrop (deli/apartments)
-  mkAmbientBuilding(-52, FRONT_Z, 19.6, 16, 17, 'south', 101, { sign: 'DELI & GROCERY', bg: '#14532d', fg: '#fff3c4', awn: '#1f7a45' });
+  // Deli-bygningen holder 0,16 m afstand til pizzeriaens ydervæg (ellers lå dens mørke kældervæg præcis i samme plan som pizzeriaets venstre mur → flimren)
+  mkAmbientBuilding(-52.4, FRONT_Z, 19.6, 16, 17, 'south', 101, { sign: 'DELI & GROCERY', bg: '#14532d', fg: '#fff3c4', awn: '#1f7a45' });
   // south-east after bank / far east & west corners
   mkAmbientBuilding(-70, FRONT_Z, 12, 16, 22, 'south', 102, { sign: 'PIZZA · BAGELS', bg: '#7f1d1d', fg: '#ffe9b0', awn: '#b91c1c' });
   mkAmbientBuilding(72, FRONT_Z, 11.4, 16, 20, 'south', 103, { sign: 'HARDWARE', bg: '#b45309', fg: '#fff3dc', awn: '#d97706' });
