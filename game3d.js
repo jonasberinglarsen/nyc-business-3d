@@ -78,7 +78,7 @@ const GAME = {
   app: 'biz', selected: null, savedAtBoot: false, awayInfo: null, forcePlay: false, lastHour: null, hourLedger: null, rainAllowed: true,
   empSeq: 1, orderSeq: 1, staffBiz: null, stockBiz: null, stockTab: 'supplies', stockStatus: {}, lastStockAlertAt: 0, simQuiet: false, stockVisAt: 0,
   specialKey: null, specialPreviewKey: null, specialActive: undefined, specialBannerAt: 0,
-  staffAI: { maker: { cd: 0, hintCd: 0 }, seller: { cd: 0 } },
+  staffAI: { maker: { cd: 0, hintCd: 0, spHintCd: 0, specKey: null }, seller: { cd: 0 } },
   supplierAcc: 0, supplierWarnAt: 0, supplierBlockedUntil: 0,
   repair: freshRepairState()
 };
@@ -1564,9 +1564,16 @@ function lemonadeUpgradesHTML() {
   </div>`;
 }
 function lemonadeFrontCustomer() { return (typeof W3D !== 'undefined' && W3D.lemonade) ? W3D.lemonade.customers.find((c) => c.state === 'queue' && c.idx === 0) : null; }
-function lemonadeFullIdx() { const kit = kitState(); for (let i = 0; i < kit.tray.length; i++) if (kit.tray[i] && kit.tray[i].full) return i; return -1; }
+function lemonadeFullIdx() {
+  // I ⚡ specialminuttet sælges et special-glas (begge bonusvarer) først, så det ikke når at blive for gammelt
+  const kit = kitState(); const sp = lemonSpecialState();
+  if (sp.active) for (let i = 0; i < kit.tray.length; i++) { const g = kit.tray[i]; if (g && g.full && glassHasSpecial(g.bonuses, sp)) return i; }
+  for (let i = 0; i < kit.tray.length; i++) if (kit.tray[i] && kit.tray[i].full) return i;
+  return -1;
+}
 function lemonadeSellPrompt() {
-  const kit = kitState(); let n = 0, first = -1; for (let i = 0; i < kit.tray.length; i++) if (kit.tray[i] && kit.tray[i].full) { n++; if (first < 0) first = i; }
+  const kit = kitState(); let n = 0; for (let i = 0; i < kit.tray.length; i++) if (kit.tray[i] && kit.tray[i].full) n++;
+  const first = lemonadeFullIdx(); // i specialminuttet vælges et special-glas først (samme som når E sælger)
   const front = lemonadeFrontCustomer();
   if (first < 0) return { text: front ? 'Ingen færdige glas – lav lemonade i blenderen (🖱️)' : 'Lav lemonade: 1 citron + 1 vand i blenderen → hæld op i glas', enabled: false };
   let bonus = 0; for (const b of (kit.tray[first].bonuses || [])) { const it = lemonItem(b); if (it) bonus += it.bonus; }
@@ -1580,8 +1587,8 @@ function kitSpecialNote(glass) { const sp = lemonSpecialState(); if (!glass || !
 // Statuslinje om specialminuttet i telefonen (📦 Lager → Lemonadebod)
 function lemonSpecialPhoneText() {
   const sp = lemonSpecialState();
-  if (sp.active) return `⚡ <b>SPECIALMINUT lige nu:</b> ${specialNames(sp)} giver <b>2× pris</b> pr. glas – ${fmtCount(sp.msLeft)} tilbage! Blend dem med 1 citron + 1 vand og sælg glassene med E.`;
-  if (sp.preview) return `⚡ <b>Om ${fmtCount(sp.nextStartMs)}:</b> SPECIALMINUT med ${specialPairNames(sp.nextA, sp.nextB)} – gør dig klar! Så giver de <b>2× pris</b> pr. glas i 60 sekunder.`;
+  if (sp.active) return `⚡ <b>SPECIALMINUT lige nu:</b> ${specialNames(sp)} giver <b>2× pris</b> pr. glas – ${fmtCount(sp.msLeft)} tilbage! Blend dem med 1 citron + 1 vand og sælg glassene med E – eller lad dine ansatte i boden klare det: Produktionsmedarbejderen bruger automatisk kombinationen, hvis bonusvarerne er på lager, og Salgsmedarbejderen sælger specialglassene først.`;
+  if (sp.preview) return `⚡ <b>Om ${fmtCount(sp.nextStartMs)}:</b> SPECIALMINUT med ${specialPairNames(sp.nextA, sp.nextB)} – gør dig klar! Så giver de <b>2× pris</b> pr. glas i 60 sekunder. Dine ansatte i boden bruger automatisk kombinationen, hvis begge bonusvarer er på lager – tjek at du har nok!`;
   if (sp.nextKey && sp.nextStartMs > 0) return `⚡ Næste specialminut om <b>${fmtCount(sp.nextStartMs)}</b> (varer 1 minut): så giver én kombination af to bonusvarer <b>2× pris</b> pr. glas. Kombinationen afsløres 30 sek. før – og specialminutter starter ikke om natten eller tæt på lukketid.`;
   return '⚡ Specialminutter starter ikke om natten eller tæt på lukketid – kig igen senere.';
 }
@@ -1665,7 +1672,7 @@ function updateLemonadeSeller(dt) {
   completeLemonadeSale(gi, true);
 }
 function updateLemonadeMaker(dt) {
-  const a = GAME.staffAI.maker; a.cd = Math.max(0, a.cd - dt); a.hintCd = Math.max(0, (a.hintCd || 0) - dt); if (a.cd > 0) return;
+  const a = GAME.staffAI.maker; a.cd = Math.max(0, a.cd - dt); a.hintCd = Math.max(0, (a.hintCd || 0) - dt); a.spHintCd = Math.max(0, (a.spHintCd || 0) - dt); if (a.cd > 0) return;
   const S = GAME.state; if (!S.owned.lemonade) return;
   if (!(S.staff.lemonade && S.staff.lemonade.maker > 0)) return;
   if (!DATA3D.isOpenAt(DATA3D.byId.lemonade, dayInfo(S.totalMinutes).hour)) return;
@@ -1681,14 +1688,37 @@ function updateLemonadeMaker(dt) {
   // 2) sæt tomme glas klar på bakken, hvis der er ledige pladser (og ingen tomme glas står der)
   const emptyGlass = kitHasEmptyGlass(kit); const freeSlot = kitFirstFreeSlot(kit);
   if (!emptyGlass && freeSlot >= 0 && kitShelfUnits('i2') >= 0.999) { kit.tray[freeSlot] = { full: false, bonuses: [] }; kitChanged(true); a.cd = 0.55; return; }
-  // 3) fyld en ledig blender med 1 citron + 1 vand og blend
+  // 3) fyld en ledig blender med 1 citron + 1 vand og blend.
+  //    I ⚡ specialminuttet kommer specialkombinationens to bonusvarer også i blenderen (hvis de er på lager),
+  //    så de 4 glas giver 2× pris – og Salgsmedarbejderen sælger specialglassene først.
   let idleB = -1; for (let bi = 0; bi < kit.blenders.length; bi++) { const b = kit.blenders[bi]; if (b.state === 'idle' && Object.keys(b.items).length === 0) { idleB = bi; break; } }
   if (idleB < 0) return; // begge blendere er i brug
   const hasC = (st.items.i0 || 0) >= 0.999, hasW = (st.items.i1 || 0) >= 0.999;
   const canGlass = emptyGlass || (freeSlot >= 0 && kitShelfUnits('i2') >= 0.999);
   if (hasC && hasW && canGlass) {
-    const b = kit.blenders[idleB]; b.items = { i0: 1, i1: 1 };
-    if (kitStartBlend(idleB, true)) { a.cd = 0.3; return; }
+    const b = kit.blenders[idleB]; const sp = lemonSpecialState();
+    const items = { i0: 1, i1: 1 }; const spAdded = []; let spMissing = '';
+    if (sp.active) {
+      for (const id of [sp.a, sp.b]) {
+        const bit = lemonItem(id); if (!bit) continue;
+        if ((st.items[id] || 0) >= 0.999) { items[id] = 1; spAdded.push(bit.name); }
+        else spMissing += (spMissing ? ' og ' : '') + bit.name;
+      }
+    }
+    b.items = items;
+    if (kitStartBlend(idleB, true)) {
+      if (sp.active) {
+        const skey = sp.key || ('k' + sp.a + sp.b);
+        if (spAdded.length === 2) {
+          if (a.specKey !== skey) { a.specKey = skey; floatText('⚡ ' + spAdded[0] + ' + ' + spAdded[1] + ' i blenderen – 2× pris!', 'green', 0); }
+        } else if (spMissing && (a.spHintCd || 0) <= 0) {
+          a.spHintCd = 15;
+          const na = lemonItem(sp.a), nb = lemonItem(sp.b);
+          toast(`<div class="toast-ico">⚡</div><div><b>Specialminut: Produktionsmedarbejderen mangler ${htmlEsc(spMissing)}</b><span>For at lave 2×-lemonade skal begge bonusvarer (${htmlEsc(na ? na.name : '')} + ${htmlEsc(nb ? nb.name : '')}) være på lager. Han blander alligevel – bestil bonusvarer i telefonen (P → 📦 Lager → Supplies), så er de klar til næste specialminut.</span></div>`, 'teal', 6000);
+        }
+      }
+      a.cd = 0.3; return;
+    }
   }
   // 4) kan maskineriet ikke komme videre? Giv et lille vink om, hvad der mangler (højst hvert 25. sek.)
   let missing = '';
@@ -1909,7 +1939,7 @@ function resetGame() {
   GAME.state = freshState(); sfx.muted = false; if (sfx.master) sfx.master.gain.value = 0.55;
   GAME.orderSeq = 1; GAME.staffBiz = null; GAME.stockBiz = null; GAME.stockTab = 'supplies'; GAME.stockStatus = {};
   GAME.specialKey = null; GAME.specialActive = undefined; GAME.specialPreviewKey = null; hideSpecialBanner();
-  GAME.staffAI = { maker: { cd: 0, hintCd: 0 }, seller: { cd: 0 } };
+  GAME.staffAI = { maker: { cd: 0, hintCd: 0, spHintCd: 0, specKey: null }, seller: { cd: 0 } };
   GAME.supplierAcc = 0; GAME.supplierWarnAt = 0; GAME.supplierBlockedUntil = 0;
   GAME.repair = freshRepairState();
   for (const b of BIZ) W3D.setOwned(b.id, false);
@@ -2115,7 +2145,7 @@ function phoneStockHTML() {
   if (tab === 'upgrades') return html + stockUpgradesHTML(bizId, def, st);
   const cap = stockCapacityOf(bizId); const usedQty = stockTotalQty(bizId); const free = stockFree(bizId);
   if (def.perCar) html += `<div class="ph-card cw-info"><p style="margin:0">🚗 <b>Bilvask:</b> hver bil giver <b>${fmtMoney(Math.round(def.perCar.revenue * incomeBonus() * 100) / 100)}</b>, når den er vasket. De 3 faste varer bruges pr. bil – og bonusvarer (valgfrie) sælges også pr. bil og giver deres bonus med det samme. <b>🔧 Værksted:</b> Gå hen til reparationsstationen (den blå lift med bilen og den orange ring foran motoren) og reparer biler for <b>${fmtMoney(repairPay())} pr. fiks</b> – tryk <b>E</b> for hver opgave (olie, dæk, batteri, bremser, tændrør, køler m.m.). En ansat <b>Mekaniker</b> klarer reparationerne automatisk – også når du er væk eller sover.</p></div>`;
-  if (bizId === 'lemonade') html += `<div class="ph-card cw-info"><p style="margin:0">🍋 <b>Lemonadebod:</b> <b>hylden bag boden er dit lager</b> – 10 citroner, 6 vand og 8 glas pr. kasse (bonusvarer: 8 pr. kasse). Leveringsfyren sætter nye kasser direkte på hylden. Lav selv lemonaden bag boden: <b>højre klik</b> på en kasse på hylden åbner den direkte på hylden (venstre klik tager en vare ud), eller tag hele kassen med venstre klik. Læg 1 citron + 1 vand (+ bonusser) i en blender, blend → <b>4 portioner</b> lemonade, hæld op i glassene på bakken og sælg glasset med <b>E</b> til kunden. Bonusvarer i kanden gælder alle 4 glas. Under <b>🏗️ Lageropgraderinger</b> kan du købe flere glaspladser (${fmtMoney(KIT_TRAY_COST)} pr. stk.) og en ekstra blender (${fmtMoney(KIT_BLENDER_COST)}). <b>Ansatte:</b> Produktionsmedarbejderen sætter glas klar, blander 1 citron + 1 vand og hælder op i glassene, og Salgsmedarbejderen sælger de færdige glas til kunderne (samme pris, som når du selv sælger med E – men din +2 %-salgsbonus er kun for dine egne salg).</p><p style="margin:6px 0 0">${lemonSpecialPhoneText()}</p></div>`;
+  if (bizId === 'lemonade') html += `<div class="ph-card cw-info"><p style="margin:0">🍋 <b>Lemonadebod:</b> <b>hylden bag boden er dit lager</b> – 10 citroner, 6 vand og 8 glas pr. kasse (bonusvarer: 8 pr. kasse). Leveringsfyren sætter nye kasser direkte på hylden. Lav selv lemonaden bag boden: <b>højre klik</b> på en kasse på hylden åbner den direkte på hylden (venstre klik tager en vare ud), eller tag hele kassen med venstre klik. Læg 1 citron + 1 vand (+ bonusser) i en blender, blend → <b>4 portioner</b> lemonade, hæld op i glassene på bakken og sælg glasset med <b>E</b> til kunden. Bonusvarer i kanden gælder alle 4 glas. Under <b>🏗️ Lageropgraderinger</b> kan du købe flere glaspladser (${fmtMoney(KIT_TRAY_COST)} pr. stk.) og en ekstra blender (${fmtMoney(KIT_BLENDER_COST)}). <b>Ansatte:</b> Produktionsmedarbejderen sætter glas klar, blander 1 citron + 1 vand og hælder op i glassene, og Salgsmedarbejderen sælger de færdige glas til kunderne (samme pris, som når du selv sælger med E – men din +2 %-salgsbonus er kun for dine egne salg). I <b>⚡ specialminuttet</b> blander Produktionsmedarbejderen automatisk specialkombinationens <b>to bonusvarer</b> i blenderen (hvis de er på lager), så glassene giver 2× pris – og Salgsmedarbejderen sælger specialglassene først. Mangler en bonusvare, siger han til.</p><p style="margin:6px 0 0">${lemonSpecialPhoneText()}</p></div>`;
   html += `<div class="stock-line"><span>Kapacitet <b>${NF0.format(Math.round(usedQty))} / ${NF0.format(cap)}</b></span><span>Ledig plads <b>${NF0.format(Math.max(0, Math.floor(free)))}</b></span></div><div class="sr-bar big"><i style="width:${Math.min(100, usedQty / cap * 100).toFixed(1)}%"></i></div>`;
   html += `<div class="sect-title">Skal have · 3 faste varer</div>`;
   for (const it of def.requiredItems) html += stockItemRowHTML(bizId, def, st, it, true);
@@ -2359,7 +2389,7 @@ function showHelpModal() {
     <ul class="how">
       <li><span>🎮</span><div><b>Bevæg dig:</b> <b>WASD</b> for at gå, <b>Skift</b> for at løbe, <b>Mellemrum</b> for at hoppe, og brug <b>musen</b> til at kigge rundt. Klik i spillet for at låse musen igen, hvis du har trykket Esc.</div></li>
       <li><span>🚪</span><div><b>Interager med E:</b> Åbn og luk døre, køb virksomheder ved døren, betjen kassen/computeren/maskinen ved den gyldne ring, og tal med medarbejdere og kunder.</div></li>
-      <li><span>🍋</span><div><b>Lemonadeboden – lav din egen lemonade:</b> Hylden bag boden er dit <b>lager</b> (10 citroner, 6 vand og 8 glas pr. kasse; bonusvarer 8 pr. kasse). <b>Venstre museklik</b> bruges til alt fysisk: tag en kasse fra hylden → sæt den ned (på disken eller fortovet) → åbn den → tag en citron, en vandflaske eller et glas. <b>Højre klik</b> på en kasse på hylden åbner den direkte på hylden – så kan du tage varer ud med venstre klik uden at flytte kassen (højre klik igen lukker den). Sæt glasset på <b>bakken</b> ved blenderen (4 pladser fra start), læg <b>1 citron + 1 vand</b> (og gerne bonusvarer) i blenderen → <b>Blend</b> → <b>4 portioner</b> lemonade → <b>Hæld op i glas</b> (ét glas pr. klik). Bonusvarer i kanden gælder alle 4 glas. I telefonen under <b>📦 Lager → 🏗️ Lageropgraderinger</b> kan du købe flere glaspladser ($50 pr. stk., op til 8) og en <b>ekstra blender</b> til $500, som spawner på disken ved siden af den første. <b>⚡ Specialminut:</b> Hvert 10. minut (rigtig tid) kommer et specialminut på 1 minut, hvor én kombination af to bonusvarer giver <b>2× pris</b> pr. glas. Kombinationen afsløres allerede <b>30 sekunder før</b> med et lille banner i toppen og en toast – og når minuttet starter, vises den stort på skærmen og bliver så mindre og bliver i toppen, indtil minuttet er slut. Specialminutter starter <b>ikke om natten eller tæt på lukketid</b> – de udskydes til næste gang, boden har åbent. <b>Ansatte i boden:</b> Produktionsmedarbejderen sætter tomme glas på bakken, blander 1 citron + 1 vand og hælder op i glassene – og Salgsmedarbejderen sælger de færdige glas til kunderne ved disken (samme pris som dit eget E-salg, men +2 %-salgsbonussen er kun for dine egne salg). De bruger kun råvarer, der faktisk er på lager – mangler der noget, siger de til. Når et glas er fyldt, sælger du det med <b>E</b>, når en kunde står ved disken. Leveringsfyren bærer nye kasser fra lastbilen direkte op på hylden.<br>I dine andre virksomheder kan du stadig arbejde selv ved den gyldne ring med <b>E</b>.<br><b>Salgsbonus:</b> Hvert lemonade, du selv sælger, øger din indkomst med <b>+2 %</b> – for altid! Bonussen lægges sammen (10 salg = +20 %, 50 salg = +100 %) og gælder både salg, automatisk omsætning og manuelt arbejde i alle virksomheder.</div></li>
+      <li><span>🍋</span><div><b>Lemonadeboden – lav din egen lemonade:</b> Hylden bag boden er dit <b>lager</b> (10 citroner, 6 vand og 8 glas pr. kasse; bonusvarer 8 pr. kasse). <b>Venstre museklik</b> bruges til alt fysisk: tag en kasse fra hylden → sæt den ned (på disken eller fortovet) → åbn den → tag en citron, en vandflaske eller et glas. <b>Højre klik</b> på en kasse på hylden åbner den direkte på hylden – så kan du tage varer ud med venstre klik uden at flytte kassen (højre klik igen lukker den). Sæt glasset på <b>bakken</b> ved blenderen (4 pladser fra start), læg <b>1 citron + 1 vand</b> (og gerne bonusvarer) i blenderen → <b>Blend</b> → <b>4 portioner</b> lemonade → <b>Hæld op i glas</b> (ét glas pr. klik). Bonusvarer i kanden gælder alle 4 glas. I telefonen under <b>📦 Lager → 🏗️ Lageropgraderinger</b> kan du købe flere glaspladser ($50 pr. stk., op til 8) og en <b>ekstra blender</b> til $500, som spawner på disken ved siden af den første. <b>⚡ Specialminut:</b> Hvert 10. minut (rigtig tid) kommer et specialminut på 1 minut, hvor én kombination af to bonusvarer giver <b>2× pris</b> pr. glas. Kombinationen afsløres allerede <b>30 sekunder før</b> med et lille banner i toppen og en toast – og når minuttet starter, vises den stort på skærmen og bliver så mindre og bliver i toppen, indtil minuttet er slut. Specialminutter starter <b>ikke om natten eller tæt på lukketid</b> – de udskydes til næste gang, boden har åbent. <b>Ansatte i boden:</b> Produktionsmedarbejderen sætter tomme glas på bakken, blander 1 citron + 1 vand og hælder op i glassene – og Salgsmedarbejderen sælger de færdige glas til kunderne ved disken (samme pris som dit eget E-salg, men +2 %-salgsbonussen er kun for dine egne salg). I <b>⚡ specialminuttet</b> bruger Produktionsmedarbejderen automatisk specialkombinationens <b>to bonusvarer</b> i blenderen (hvis de er på lager), så glassene giver 2× pris – og Salgsmedarbejderen sælger specialglassene først. De bruger kun råvarer, der faktisk er på lager – mangler der noget, siger de til. Når et glas er fyldt, sælger du det med <b>E</b>, når en kunde står ved disken. Leveringsfyren bærer nye kasser fra lastbilen direkte op på hylden.<br>I dine andre virksomheder kan du stadig arbejde selv ved den gyldne ring med <b>E</b>.<br><b>Salgsbonus:</b> Hvert lemonade, du selv sælger, øger din indkomst med <b>+2 %</b> – for altid! Bonussen lægges sammen (10 salg = +20 %, 50 salg = +100 %) og gælder både salg, automatisk omsætning og manuelt arbejde i alle virksomheder.</div></li>
       <li><span>📱</span><div><b>Telefonen (P):</b> Køb nye virksomheder, administrer medarbejdere og lager, se milepæle og overblik.</div></li>
       <li><span>🚗</span><div><b>Bilvask (drive-in):</b> Biler kører selv ind gennem <b>porten</b> i facaden, vaskes i hallen og kører ud bagom. <b>Hver bil giver $120</b> – du skal ikke trykke på nogen knap. Der bruges 1 Bilshampoo, 2 Vand og 1 Glasrens pr. bil (alle $10/enhed). <b>Bonusvarer</b> (valgfrie, f.eks. Polermiddel +$24) sælges også pr. bil og giver deres bonus med det samme, så længe der er nok på lager. Flere bilvaskere gør bilen færdig hurtigere, og mere personale giver flere biler i timen.<br><b>🔧 Værksted / reparationsstation:</b> I venstre side af vaskehallen står en blå to-søjlet lift med en bil med åben motorhjelm. Gå hen til den <b>orange ring</b> foran motoren og tryk <b>E</b>: hver bil har en tilfældig reparationsopgave med <b>3 forskellige ting</b> (fx Skift olie, Skift luftfilter, Skift tændrør · Skift bremseklodser, Skift dæk, Skift støddæmper · Skift batteri, Skift generator, Fiks lygter · Fiks køler, Fiks varmeapparat, Skift rem · Fiks udstødning, Skift kobling, Skift rem · Fiks lygter, Skift viskerblade, Skift dæk m.fl.). Hvert E-tryk klarer én opgave, og når bilen er færdig, får du <b>${fmtMoney(REPAIR_PAY)}</b> (× salgsbonus). En ansat <b>Mekaniker</b> (plads 5, $2.500) klarer selv opgaverne automatisk – også i offline-beregningen og når du skipper natten. Indkøberen tager ikke noget af reparationerne – han betaler selv varerne.</div></li>
       <li><span>👥</span><div><b>Medarbejdere (låses op, når du har fået $1.000):</b> Hver virksomhed har en fast række <b>nummererede pladser</b> efter virksomhedens egne roller: nr. 1 koster <b>$500</b>, nr. 2 $1.000, nr. 3 $1.500 osv. Der er kun to knapper: <b>Ansæt</b> og <b>Fyr</b> (gratis – pladsen kan genansættes til samme pris). Alle arbejder hele åbningstiden. <b>Løn:</b> Ingen timeløn – hver ansat får <b>2 % af virksomhedens daglige indtjening</b> (alt, hvad virksomheden tjener i dag, også bonusvarer). Beløbet vises som <b>"Skyldig løn"</b>, og du kan ikke bruge penge, så kontoen kommer under det. Lønnen udbetales automatisk ved midnat (eller når du bruger "Gem & skip natten").</div></li>
