@@ -60,7 +60,8 @@ function buildShell(b, theme) {
   const glassM = GLASS();
 
   // floor & ceiling
-  g.add(box(W, 0.08, D, theme.floor || M('#8f9298', { roughness: 0.85 }), 0, -0.04, D / 2, false, true));
+  // Gulvet ligger 1,4 cm over fortovsfladen (samme plan gav z-fighting/flimmer i bl.a. pizzeriaet)
+  g.add(box(W, 0.08, D, theme.floor || M('#8f9298', { roughness: 0.85 }), 0, -0.026, D / 2, false, true));
   g.add(box(W + 0.2, 0.16, D + 0.2, M(theme.ceil || '#e9e7e1', { roughness: 0.92 }), 0, H + 0.09, D / 2, false, false));
   // interior walls
   g.add(box(0.24, H, D + 0.3, wallM, -hw - 0.12, H / 2, D / 2, false, true));
