@@ -1696,13 +1696,18 @@ W3D.refreshKit = function () {
   const K = W3D.kit; const st = W3D.stand; if (!st || !st.shelfSlots || !st.blenders) return;
   const v = W3D.hooks.kitView ? W3D.hooks.kitView() : null; K.view = v; if (!v) return;
   if (!K.grp) { K.grp = new T.Group(); scene.add(K.grp); }
-  // ---- kasser på hylden (afledt af lageret) ----
-  const sig = v.shelf.map((c) => c.itemId + ':' + Math.round(c.units)).join(',');
+  // ---- kasser på hylden (afledt af lageret; kasser åbnet med højre klik vises med låget slået op) ----
+  const sig = v.shelf.map((c) => c.itemId + ':' + Math.round(c.units) + (c.open ? '!' : '')).join(',');
   if (sig !== K.shelfSig) {
+    const prevOpen = new Set(K.shelf.filter((m) => m.openTarget > 0.5).map((m) => m.itemId));
     K.shelfSig = sig;
     for (const m of K.shelf) K.grp.remove(m.group);
     K.shelf = [];
-    v.shelf.forEach((c, i) => { const slot = st.shelfSlots[i]; if (!slot) return; const m = makeKitCrate(c.itemId, c.units, { open: false }); m.group.position.set(slot.x, slot.y, slot.z); K.grp.add(m.group); K.shelf.push(m); });
+    v.shelf.forEach((c, i) => {
+      const slot = st.shelfSlots[i]; if (!slot) return;
+      const m = makeKitCrate(c.itemId, c.units, { open: !!c.open }); m.group.position.set(slot.x, slot.y, slot.z); K.grp.add(m.group); K.shelf.push(m);
+      if (c.open && !prevOpen.has(c.itemId)) { m.lidAngle = 0; m.openTarget = 1; m.lidGrp.rotation.x = 0; } // låget åbner sig animeret første gang
+    });
   }
   // ---- løse kasser (på disk/gulv eller båret) ----
   const ids = new Set();

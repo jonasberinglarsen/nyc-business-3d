@@ -805,11 +805,13 @@ function updateInteraction(dt) {
   if (kp && kp.text) {
     currentInteract = null; currentTalk = null;
     if (keyEl) keyEl.textContent = '🖱️';
-    txtEl.textContent = kp.text; promptEl.classList.remove('hidden'); promptEl.style.opacity = kp.enabled === false ? '0.7' : '1';
+    const html = htmlEsc(kp.text) + (kp.hint ? ` <small class="prompt-hint">${htmlEsc(kp.hint)}</small>` : '');
+    if (txtEl.__html !== html) { txtEl.innerHTML = html; txtEl.__html = html; }
+    promptEl.classList.remove('hidden'); promptEl.style.opacity = kp.enabled === false ? '0.7' : '1';
     cross.classList.toggle('hot', kp.enabled !== false);
     return;
   }
-  currentKit = null; if (keyEl) keyEl.textContent = 'E';
+  currentKit = null; if (keyEl) keyEl.textContent = 'E'; txtEl.__html = '';
   currentInteract = W3D.findInteractable(camera.position.x, camera.position.y, camera.position.z, player.yaw);
   const usable = currentInteract && currentInteract.prompt && currentInteract.prompt.text && currentInteract.prompt.enabled !== false;
   currentTalk = usable ? null : W3D.findNpcTalk(camera.position.x, camera.position.y, camera.position.z, player.yaw);
@@ -845,6 +847,14 @@ function kitClick() {
   updateHUD();
   return true;
 }
+// Højre museklik på en kasse på lagerhylden: åbn/luk kassen direkte på hylden (så man kan tage varer ud med venstre klik uden at flytte kassen)
+function kitRightClick() {
+  if (!GAME.started || GAME.phoneOpen || GAME.modalOpen) return false;
+  if (!currentKit || currentKit.t !== 'shelfCrate') return false;
+  sfx.init(); W3D.hooks.kitActRight(currentKit);
+  updateHUD();
+  return true;
+}
 
 /* ------------------------------ lemonade kit (fysisk bod) ------------ */
 // Hylden bag boden ER lageret. Kasserne på hylden afledes af lagerbeholdningen:
@@ -862,7 +872,7 @@ const KIT_PORTIONS = 5;            // én omgang i blenderen giver 5 glas lemona
 const STAFF_UNLOCK_MONEY = DATA3D.EMPLOYEE_UNLOCK_MONEY || 1000;   // medarbejdersystemet låses op, når du har fået $1.000
 function kitEmptyTray() { return [null, null, null, null, null, null, null, null]; } // 8 pladser (KIT_TRAY_SLOTS) – bogstavelig, da freshState kaldes før konstanterne
 function kitBlenderDef() { return { state: 'idle', items: {}, portions: 0, pour: null }; }
-function kitDef() { return { seq: 1, crates: [], tray: kitEmptyTray(), traySlots: 4, blenders: [kitBlenderDef()], held: null }; } // 4 pladser fra start (KIT_TRAY_START) – bogstavelig, da freshState kaldes før konstanterne
+function kitDef() { return { seq: 1, crates: [], tray: kitEmptyTray(), traySlots: 4, blenders: [kitBlenderDef()], held: null, openShelf: {} }; } // 4 pladser fra start (KIT_TRAY_START) – bogstavelig, da freshState kaldes før konstanterne
 function kitState() {
   const S = GAME.state; if (!S.kit || typeof S.kit !== 'object') S.kit = kitDef();
   const k = S.kit; if (!Array.isArray(k.crates)) k.crates = [];
@@ -884,6 +894,7 @@ function kitState() {
   k.traySlots = Math.max(KIT_TRAY_START, Math.min(KIT_TRAY_SLOTS, Math.round(Number(k.traySlots) || KIT_TRAY_START)));
   if (!Array.isArray(k.tray)) k.tray = kitEmptyTray(); while (k.tray.length < KIT_TRAY_SLOTS) k.tray.push(null); if (k.tray.length > KIT_TRAY_SLOTS) k.tray.length = KIT_TRAY_SLOTS;
   if (!(k.seq >= 1)) k.seq = 1; if (k.held === undefined) k.held = null;
+  if (!k.openShelf || typeof k.openShelf !== 'object') k.openShelf = {}; // hvilke kasser på hylden der er åbne (pr. varetype)
   return k;
 }
 function lemonItem(itemId) { return DATA3D.byId.lemonade.items.find((it) => it.id === itemId); }
@@ -913,8 +924,11 @@ function kitFirstEmptyGlass(kit) { return kit.tray.findIndex((g, i) => i < kit.t
 function kitFirstFreeSlot(kit) { return kit.tray.findIndex((g, i) => i < kit.traySlots && !g); }
 function kitView() {
   const kit = kitState(); const held = kit.held; const heldCrate = held && held.kind === 'crate' ? held.id : null;
+  // kasserne på hylden: den sidste (delvist fyldte) kasse af hver type vises åben, når typen er åbnet med højre klik
+  const shelf = kitShelfCrates(); const lastOf = {}; shelf.forEach((c, i) => { lastOf[c.itemId] = i; });
+  const shelfView = shelf.map((c, i) => ({ itemId: c.itemId, units: c.units, open: !!kit.openShelf[c.itemId] && lastOf[c.itemId] === i }));
   return {
-    shelf: kitShelfCrates(),
+    shelf: shelfView,
     crates: kit.crates.map((c) => ({ id: c.id, itemId: c.itemId, units: c.units, x: c.x, y: c.y, z: c.z, rotY: c.rotY, open: !!c.open, placed: !!c.placed, carried: c.id === heldCrate })),
     held, tray: kit.tray.map((g) => g ? { full: !!g.full, bonuses: g.bonuses || [] } : null), traySlots: kit.traySlots,
     blenders: kit.blenders.map((b) => ({ state: b.state, items: b.items, portions: b.portions || 0, pour: b.pour }))
@@ -934,10 +948,18 @@ function kitPrompt(t) {
     return { text: 'Kig mod disken, fortovet eller hylden for at sætte kassen ned', enabled: false };
   }
   if (t.t === 'shelfCrate') {
-    const nm = KIT_PICK[t.itemId] || 'varer';
-    if (held && held.kind === 'item') { if (held.itemId === t.itemId) return { text: `Sæt ${KIT_NAMES[t.itemId]} tilbage på lageret`, enabled: true }; return { text: `Kassen indeholder ${nm}`, enabled: false }; }
+    const nm = KIT_PICK[t.itemId] || 'varer'; const open = !!kit.openShelf[t.itemId];
+    if (held && held.kind === 'item') {
+      if (held.itemId === t.itemId) return { text: `Sæt ${KIT_NAMES[t.itemId]} tilbage på lageret`, enabled: true };
+      return { text: `Kassen indeholder ${nm}`, enabled: false };
+    }
     if (held) return { text: 'Du holder allerede noget', enabled: false };
-    return { text: `Tag kassen · ${nm} (${Math.round(t.units)} stk.)`, enabled: true };
+    if (open) {
+      const mine = kitShelfCrates().filter((c) => c.itemId === t.itemId); const last = mine.length ? mine[mine.length - 1] : null;
+      if (!last || last.units < 1) return { text: 'Kassen er tom', enabled: false, hint: 'højre klik: luk kassen' };
+      return { text: `Tag ${KIT_NAMES[t.itemId]} fra den åbne kasse (${Math.round(last.units)} tilbage)`, enabled: true, hint: 'højre klik: luk kassen' };
+    }
+    return { text: `Tag kassen · ${nm} (${Math.round(t.units)} stk.)`, enabled: true, hint: 'højre klik: åbn kassen på hylden' };
   }
   if (t.t === 'crate') {
     const c = kit.crates.find((x) => x.id === t.id); if (!c) return null;
@@ -1000,6 +1022,13 @@ function kitAct(t) {
   if (t.t === 'shelfCrate') {
     if (held && held.kind === 'item') { if (held.itemId === t.itemId) { kit.held = null; sfx.clink(); kitChanged(true); } else sfx.deny(); return; }
     if (held) { sfx.deny(); return; }
+    if (kit.openShelf[t.itemId]) {
+      // kassen er åbnet direkte på hylden (højre klik): venstre klik tager én vare ud i hånden
+      const mine = kitShelfCrates().filter((c) => c.itemId === t.itemId); if (!mine.length) { delete kit.openShelf[t.itemId]; kitChanged(true); return; }
+      kit.held = { kind: 'item', itemId: t.itemId }; sfx.clink();
+      if (kitShelfUnits(t.itemId) < 1) delete kit.openShelf[t.itemId]; // sidste vare taget → kassen er tom og lukkes
+      kitChanged(true); return;
+    }
     const c = { id: 'k' + (kit.seq++), itemId: t.itemId, units: Math.max(1, Math.round(t.units)), x: 0, y: 0, z: 0, rotY: 0, open: false, placed: false };
     kit.crates.push(c); kit.held = { kind: 'crate', id: c.id }; sfx.crate(1.15); kitChanged(true); return;
   }
@@ -1052,6 +1081,14 @@ function kitAct(t) {
     const g = kit.tray[t.idx]; if (!g || g.full || held || t.idx >= kit.traySlots) { sfx.deny(); return; }
     kit.tray[t.idx] = null; kit.held = { kind: 'item', itemId: 'i2' }; sfx.clink(); kitChanged(true); return;
   }
+}
+// Højre klik på en kasse på hylden: åbn den (eller luk den igen) direkte på hylden
+function kitActRight(t) {
+  if (!t || t.t !== 'shelfCrate') return;
+  const kit = kitState();
+  if (kit.openShelf[t.itemId]) { delete kit.openShelf[t.itemId]; sfx.crate(0.8); kitChanged(true); return; }
+  const mine = kitShelfCrates().filter((c) => c.itemId === t.itemId); if (!mine.length) { sfx.deny(); return; }
+  kit.openShelf[t.itemId] = true; sfx.pop(); kitChanged(true);
 }
 function kitBlendDone(bi) {
   const kit = kitState(); const b = kit.blenders[bi | 0]; if (!b || b.state !== 'blending') return;
@@ -1323,6 +1360,8 @@ function loadSaved() {
       // en båret kasse/genstand gemmes ikke midt i et greb: en kasse, der aldrig blev sat ned, lægges tilbage på hylden
       const ph = p.kit.held; if (ph && ph.kind === 'crate') k.crates = k.crates.filter((c) => !(c.id === ph.id && !c.placed));
       k.held = null;
+      // hvilke kasser på hylden der var åbnet med højre klik
+      if (p.kit.openShelf && typeof p.kit.openShelf === 'object') for (const id in p.kit.openShelf) if (validIds.has(id) && p.kit.openShelf[id]) k.openShelf[id] = true;
     }
     if (p.stats && typeof p.stats === 'object') {
       S.stats.invPurchases = num(p.stats.invPurchases, 0); S.stats.cogsTotal = num(p.stats.cogsTotal, 0);
@@ -1520,7 +1559,7 @@ function phoneStockHTML() {
   if (tab === 'upgrades') return html + stockUpgradesHTML(bizId, def, st);
   const cap = stockCapacityOf(bizId); const usedQty = stockTotalQty(bizId); const free = stockFree(bizId);
   if (def.perCar) html += `<div class="ph-card cw-info"><p style="margin:0">🚗 <b>Bilvask:</b> hver bil giver <b>${fmtMoney(Math.round(def.perCar.revenue * incomeBonus() * 100) / 100)}</b>, når den er vasket. De 3 faste varer bruges pr. bil – og bonusvarer (valgfrie) sælges også pr. bil og giver deres bonus med det samme.</p></div>`;
-  if (bizId === 'lemonade') html += `<div class="ph-card cw-info"><p style="margin:0">🍋 <b>Lemonadebod:</b> <b>hylden bag boden er dit lager</b> – 10 citroner, 6 vand og 8 glas pr. kasse (bonusvarer: 8 pr. kasse). Leveringsfyren sætter nye kasser direkte på hylden. Lav selv lemonaden bag boden med <b>venstre klik</b>: læg 1 citron + 1 vand (+ bonusser) i en blender, blend → <b>5 portioner</b> lemonade, hæld op i glassene på bakken og sælg glasset med <b>E</b> til kunden. Bonusvarer i kanden gælder alle 5 glas. Under <b>🏗️ Lageropgraderinger</b> kan du købe flere glaspladser (${fmtMoney(KIT_TRAY_COST)} pr. stk.) og en ekstra blender (${fmtMoney(KIT_BLENDER_COST)}).</p></div>`;
+  if (bizId === 'lemonade') html += `<div class="ph-card cw-info"><p style="margin:0">🍋 <b>Lemonadebod:</b> <b>hylden bag boden er dit lager</b> – 10 citroner, 6 vand og 8 glas pr. kasse (bonusvarer: 8 pr. kasse). Leveringsfyren sætter nye kasser direkte på hylden. Lav selv lemonaden bag boden: <b>højre klik</b> på en kasse på hylden åbner den direkte på hylden (venstre klik tager en vare ud), eller tag hele kassen med venstre klik. Læg 1 citron + 1 vand (+ bonusser) i en blender, blend → <b>5 portioner</b> lemonade, hæld op i glassene på bakken og sælg glasset med <b>E</b> til kunden. Bonusvarer i kanden gælder alle 5 glas. Under <b>🏗️ Lageropgraderinger</b> kan du købe flere glaspladser (${fmtMoney(KIT_TRAY_COST)} pr. stk.) og en ekstra blender (${fmtMoney(KIT_BLENDER_COST)}).</p></div>`;
   html += `<div class="stock-line"><span>Kapacitet <b>${NF0.format(Math.round(usedQty))} / ${NF0.format(cap)}</b></span><span>Ledig plads <b>${NF0.format(Math.max(0, Math.floor(free)))}</b></span></div><div class="sr-bar big"><i style="width:${Math.min(100, usedQty / cap * 100).toFixed(1)}%"></i></div>`;
   html += `<div class="sect-title">Skal have · 3 faste varer</div>`;
   for (const it of def.requiredItems) html += stockItemRowHTML(bizId, def, st, it, true);
@@ -1642,11 +1681,12 @@ function lockPointer() {
 function bindEvents() {
   const canvas = renderer.domElement;
   canvas.addEventListener('click', () => { if (GAME.started && !GAME.phoneOpen && !GAME.modalOpen && !locked) { sfx.init(); lockPointer(); } });
-  // venstre museklik = alt det fysiske ved lemonadeboden (når musen er låst)
+  // venstre museklik = alt det fysiske ved lemonadeboden; højre museklik = åbn/luk en kasse direkte på hylden (når musen er låst)
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('mousedown', (e) => {
-    if (e.button !== 0 || !locked) return;
-    if (!GAME.started || GAME.phoneOpen || GAME.modalOpen || !currentKit) return;
-    e.preventDefault(); kitClick();
+    if (!locked || !GAME.started || GAME.phoneOpen || GAME.modalOpen) return;
+    if (e.button === 0) { if (!currentKit) return; e.preventDefault(); kitClick(); }
+    else if (e.button === 2) { if (currentKit && currentKit.t === 'shelfCrate') { e.preventDefault(); kitRightClick(); } }
   });
   document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; updatePointerHint(); if (!locked) { keys = {}; } });
   document.addEventListener('mousemove', (e) => {
@@ -1742,7 +1782,7 @@ function showHelpModal() {
     <ul class="how">
       <li><span>🎮</span><div><b>Bevæg dig:</b> <b>WASD</b> for at gå, <b>Skift</b> for at løbe, <b>Mellemrum</b> for at hoppe, og brug <b>musen</b> til at kigge rundt. Klik i spillet for at låse musen igen, hvis du har trykket Esc.</div></li>
       <li><span>🚪</span><div><b>Interager med E:</b> Åbn og luk døre, køb virksomheder ved døren, betjen kassen/computeren/maskinen ved den gyldne ring, og tal med medarbejdere og kunder.</div></li>
-      <li><span>🍋</span><div><b>Lemonadeboden – lav din egen lemonade:</b> Hylden bag boden er dit <b>lager</b> (10 citroner, 6 vand og 8 glas pr. kasse; bonusvarer 8 pr. kasse). <b>Venstre museklik</b> bruges til alt fysisk: tag en kasse fra hylden → sæt den ned (på disken eller fortovet) → åbn den → tag en citron, en vandflaske eller et glas. Sæt glasset på <b>bakken</b> ved blenderen (4 pladser fra start), læg <b>1 citron + 1 vand</b> (og gerne bonusvarer) i blenderen → <b>Blend</b> → <b>5 portioner</b> lemonade → <b>Hæld op i glas</b> (ét glas pr. klik). Bonusvarer i kanden gælder alle 5 glas. I telefonen under <b>📦 Lager → 🏗️ Lageropgraderinger</b> kan du købe flere glaspladser ($50 pr. stk., op til 8) og en <b>ekstra blender</b> til $500, som står på sidebordet til højre bag boden. Når et glas er fyldt, sælger du det med <b>E</b>, når en kunde står ved disken. Leveringsfyren bærer nye kasser fra lastbilen direkte op på hylden.<br>I dine andre virksomheder kan du stadig arbejde selv ved den gyldne ring med <b>E</b>.<br><b>Salgsbonus:</b> Hvert lemonade, du selv sælger, øger din indkomst med <b>+2 %</b> – for altid! Bonussen lægges sammen (10 salg = +20 %, 50 salg = +100 %) og gælder både salg, automatisk omsætning og manuelt arbejde i alle virksomheder.</div></li>
+      <li><span>🍋</span><div><b>Lemonadeboden – lav din egen lemonade:</b> Hylden bag boden er dit <b>lager</b> (10 citroner, 6 vand og 8 glas pr. kasse; bonusvarer 8 pr. kasse). <b>Venstre museklik</b> bruges til alt fysisk: tag en kasse fra hylden → sæt den ned (på disken eller fortovet) → åbn den → tag en citron, en vandflaske eller et glas. <b>Højre klik</b> på en kasse på hylden åbner den direkte på hylden – så kan du tage varer ud med venstre klik uden at flytte kassen (højre klik igen lukker den). Sæt glasset på <b>bakken</b> ved blenderen (4 pladser fra start), læg <b>1 citron + 1 vand</b> (og gerne bonusvarer) i blenderen → <b>Blend</b> → <b>5 portioner</b> lemonade → <b>Hæld op i glas</b> (ét glas pr. klik). Bonusvarer i kanden gælder alle 5 glas. I telefonen under <b>📦 Lager → 🏗️ Lageropgraderinger</b> kan du købe flere glaspladser ($50 pr. stk., op til 8) og en <b>ekstra blender</b> til $500, som står på sidebordet til højre bag boden. Når et glas er fyldt, sælger du det med <b>E</b>, når en kunde står ved disken. Leveringsfyren bærer nye kasser fra lastbilen direkte op på hylden.<br>I dine andre virksomheder kan du stadig arbejde selv ved den gyldne ring med <b>E</b>.<br><b>Salgsbonus:</b> Hvert lemonade, du selv sælger, øger din indkomst med <b>+2 %</b> – for altid! Bonussen lægges sammen (10 salg = +20 %, 50 salg = +100 %) og gælder både salg, automatisk omsætning og manuelt arbejde i alle virksomheder.</div></li>
       <li><span>📱</span><div><b>Telefonen (P):</b> Køb nye virksomheder, administrer medarbejdere og lager, se milepæle og overblik.</div></li>
       <li><span>🚗</span><div><b>Bilvask (drive-in):</b> Biler kører selv ind gennem <b>porten</b> i facaden, vaskes i hallen og kører ud bagom. <b>Hver bil giver $120</b> – du skal ikke trykke på nogen knap. Der bruges 1 Bilshampoo, 2 Vand og 1 Glasrens pr. bil (alle $10/enhed). <b>Bonusvarer</b> (valgfrie, f.eks. Polermiddel +$24) sælges også pr. bil og giver deres bonus med det samme, så længe der er nok på lager. Flere bilvaskere gør bilen færdig hurtigere, og mere personale giver flere biler i timen.</div></li>
       <li><span>👥</span><div><b>Medarbejdere (låses op, når du har fået $1.000):</b> Hver virksomhed har en fast række <b>nummererede pladser</b>: nr. 1 er altid <b>Rengøringsmedarbejder til $500</b>, nr. 2 koster $1.000, nr. 3 $1.500 osv. Der er kun to knapper: <b>Ansæt</b> og <b>Fyr</b> (gratis – pladsen kan genansættes til samme pris). Alle arbejder hele åbningstiden. <b>Løn:</b> Ingen timeløn – hver ansat får <b>2 % af virksomhedens daglige indtjening</b> (alt, hvad virksomheden tjener i dag, også bonusvarer). Beløbet vises som <b>"Skyldig løn"</b>, og du kan ikke bruge penge, så kontoen kommer under det. Lønnen udbetales automatisk ved midnat (eller når du bruger "Gem & skip natten"). Bilvask har en ekstra plads: indvendig rengøring.</div></li>
@@ -1822,6 +1862,7 @@ W3D.hooks = {
   kitView: () => kitView(),
   kitPrompt: (t) => kitPrompt(t),
   kitAct: (t) => kitAct(t),
+  kitActRight: (t) => kitActRight(t),
   kitBlendDone: (bi) => kitBlendDone(bi),
   kitPourDone: (bi) => kitPourDone(bi),
   lemonadeDeliveryCrate: (orderId, units) => {

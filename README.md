@@ -20,6 +20,7 @@ Du starter med **$25** og en lille **lemonadebod** på fortovet. Gå rundt i bye
 | **Mellemrum** | Hop |
 | **E** | Interager: åbn/luk døre, køb virksomheder ved døren, sælg et færdigt lemonadeglas til kunden, arbejd ved den gyldne ring i de andre virksomheder, tal med medarbejdere og kunder |
 | **Venstre museklik** | Alt det fysiske bag lemonadeboden: tag/sæt kasse, åbn kasse, tag vare, læg i blenderen, blend, hæld op i glas |
+| **Højre museklik** | På en kasse på lagerhylden: åbn/luk kassen direkte på hylden, så du kan tage varer ud med venstre klik |
 | **P** eller **Tab** | Åbn/luk telefonen (📱 Virksomheder · 👥 Personale · 📦 Lager · 📊 Oversigt) |
 | **N** | Valgfri "Gem spillet & skip natten" (kun vist om aftenen/natten) |
 | **M** | Lyd til/fra |
@@ -76,6 +77,7 @@ Spillet gemmer automatisk i browserens `localStorage` (nøgle `nyc-biz-3d-v1`) �
 - **Venstre museklik** bruges til alt det fysiske (prompten i midten af skærmen viser hele tiden, hvad et klik gør, med 🖱️):
   1. **Tag en kasse** fra hylden → den ligger i hænderne. **Klik igen** for at sætte den ned på disken (3 faste pladser), på fortovet – eller tilbage på hylden (så lægges indholdet tilbage på lageret).
   2. **Åbn kassen** → **tag en vare** (citron, vandflaske, glas eller bonusvare). Kassen bliver mere og mere tom og forsvinder, når den er tom.
+  - 💡 **Højre klik på en kasse på hylden** åbner den **direkte på hylden**, uden at du skal flytte den: så tager du bare en vare ud ad gangen med **venstre klik**, mens kassen står på hylden (den delvist fyldte kasse af den type åbner sig). Højre klik igen lukker den. Praktisk når du bare skal bruge en citron eller et glas.
   3. **Glas på bakken:** Tag et glas fra en glaskasse og sæt det på **glasbakken** ved blenderen. Bakken har 8 pladser (2 rækker × 4), men **4 er låst op fra start** – resten kan købes (se nedenfor). Klik på et tomt glas for at tage det op igen.
   4. **Blenderen:** Læg **1 citron + 1 vand** i blenderen – og gerne **bonusvarer** oveni (højst 1 af hver; hver bonusvare giver en farve til lemonaden og lægger sit bonusbeløb til **hvert** af omgangens glas).
   5. **Blend:** Klik på blenderen → kniven kører, kanden ryster i ca. 2 sek., og væsken skifter til lemonade (gul, tonet af bonusvarerne). **Én omgang giver 5 portioner = 5 glas.**
