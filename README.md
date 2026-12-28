@@ -116,6 +116,16 @@ Hver virksomhed har en **fast, nummereret række pladser**:
 - Der er kun to knapper pr. plads: **Ansæt** (fast pris) og **Fyr** (gratis – pladsen kan genansættes til samme pris).
 - **Fastarbejde:** Ingen opgaver, vagter eller forfremmelser – alle ansatte arbejder hele åbningstiden.
 
+### 📦 Indkøber (supplier) – $2.000 · 30 % af hvert salg
+
+Under **👥 Personale** (øverst, over virksomhedens egne pladser) kan du ansætte én fælles **Indkøber (supplier)** for **$2.000**:
+
+- **Køber varer for dig:** Han holder automatisk øje med lageret i **alle dine virksomheder** og bestiller de **3 faste varer**, når lageret er ved at løbe tør (samme 45 spilminutters leveringstid som når du bestiller selv – i lemonadeboden bærer leveringsfyren kasserne op på hylden). **Bonusvarer køber han ikke** – dem bestiller du stadig selv i 📦 Lager → Supplies.
+- **Tager 30 % af hvert salg:** I stedet for timeløn trækker han **30 % af al omsætning** direkte ved hvert salg – lemonadesalg (både dine egne og Salgsmedarbejderens), bilvaskens biler, manuelt arbejde i de andre virksomheder og den løbende timeindtægt (også når du er væk / skipper natten). Gebyret vises i floaters (“📦 Indkøber −30 %: −$…”), i timeafregningen, i telefonens Personale-side (“Gebyr i dag” og “Indkøb i dag”) og i Oversigt.
+- **Ingen nag om lageret:** Har du en indkøber, holder han lageret, så de gule/røde “bestil mere”-advarsler og HUD-pillen skifter til “📦 Indkøber holder lageret · 30 %”. Mangler han penge (fx fordi der skal være til skyldig løn), siger han til med en toast og prøver igen, så snart der kommer penge ind.
+- **Lemonadeboden:** Fordi salget går hurtigt, fylder han op til lagerkapaciteten (dog højst 21 kasser på hylden, så der er plads til bonusvarer) og bestiller allerede, når der er 80 % tilbage – så Produktions- og Salgsmedarbejderen kan blive ved med at arbejde.
+- **Fyr:** Knappen **Fyr** er gratis; han tager derefter ikke længere 30 %, og du bestiller selv igen. Bestillinger, der allerede er på vej, bliver leveret alligevel. Du kan ansætte ham igen for $2.000.
+
 ### 💼 Løn: 2 % af dagens indtjening
 
 - **Ingen timeløn.** Hver ansat får **2 % af den virksomheds daglige indtjening**, hvor de arbejder (al omsætning i dag, inkl. bonusvarer og bilvaskens biler).
@@ -154,7 +164,7 @@ Hver virksomhed har præcis **9 varer**:
 - **Kostpris < bonus** for alle bonusvarer, så der er altid fortjeneste pr. solgt enhed.
 - **Farver:** 🟢 god beholdning · 🟡 lavt lager · 🔴 næsten tom · ⚪ udsolgt/ikke købt.
 - **Bestil:** Skriv antal i det lille felt (standard **1** – feltet bliver markeret, når du klikker i det, så du bare kan skrive et nyt tal) og tryk den store **Bestil**-knap. **Pengene trækkes straks**, og en lastbil leverer efter **45 spilminutter** ved virksomhedens **LAGER**-område (med aflæsser og kasser/paller i 3D).
-- **Ingen auto-genbestilling** – du bestiller selv.
+- **Ingen auto-genbestilling som standard** – du bestiller selv. Vil du slippe for det, kan du ansætte en **Indkøber (supplier)** under 👥 Personale (se afsnittet ovenfor).
 - **Advarsler:** Når en **fast vare** krydser en grænse (🟢→🟡, 🟡→🔴 eller →⚪), vises en advarsel i **øverst til højre i 10 sekunder** (gul → rød → rød alarm). Flere advarsler stabler. HUD-pillen viser hele tiden, hvor mange faste varer der mangler eller er lave. (Bonusvarer giver ingen advarsler.)
 - **Aktive bestillinger** og **tidligere leverancer** (bag "Vis mere") vises under varene.
 
@@ -183,9 +193,9 @@ Hver virksomhed har præcis **9 varer**:
 Fire store faner: **🏢 Virksomheder**, **👥 Personale**, **📦 Lager**, **📊 Oversigt**.
 
 - **🏢 Virksomheder:** Enkel liste – køb med ét klik, se åbningstider, status og forventet netto pr. time.
-- **👥 Personale:** Vælg virksomhed (chips), se dagens indtjening og skyldig løn, og brug **Ansæt** / **Fyr** på de nummererede pladser.
+- **👥 Personale:** Øverst står **Indkøber (supplier)** (ansæt/fyr til $2.000 · 30 % af hvert salg · dagens gebyr og indkøb). Vælg derefter virksomhed (chips), se dagens indtjening og skyldig løn, og brug **Ansæt** / **Fyr** på de nummererede pladser.
 - **📦 Lager:** Vælg virksomhed, skift mellem **📦 Supplies** og **🏗️ Lageropgraderinger**. Hver vare har ét stort **Bestil**-felt med antal.
-- **📊 Oversigt:** Dit imperium, dagens indtjening, skyldig løn, netto pr. time, ansatte, vejr og lemonade-bonus. Milepæle og "Styr spillet" ligger bag "Vis mere".
+- **📊 Oversigt:** Dit imperium, dagens indtjening, skyldig løn, netto pr. time, ansatte, indkøber (hvis ansat, inkl. dagens 30 %-gebyr), vejr og lemonade-bonus. Milepæle og "Styr spillet" ligger bag "Vis mere".
 
 ---
 

@@ -13,6 +13,9 @@ const UNLOCK_BIZ = DATA3D.EMPLOYEE_UNLOCK_BIZ;
 const BIZ = DATA3D.businesses;
 const SPAWN = { x: -49, z: 11.8, yaw: 0, pitch: -0.04 };
 const $ = (id) => document.getElementById(id);
+const SUPPLIER_PRICE = 2000;           // indkøberen (supplier) koster $2.000 at ansætte
+const SUPPLIER_FEE = 0.30;             // han tager 30 % af hvert salg i stedet for timeløn
+const SUPPLIER_NAMES = ['Sam', 'Alex', 'Charlie', 'Robin', 'Kim', 'Jamie', 'Taylor', 'Casey', 'Milo', 'Nico'];
 
 /* ------------------------------ state --------------------------------- */
 function freshState() {
@@ -23,8 +26,9 @@ function freshState() {
   }
   return {
     bank: DATA3D.START_BANK, totalMinutes: DATA3D.START_MINUTES, owned, staff, roster, stock, todayRevenue, kit: kitDef(), special: null,
+    supplier: null, todaySupplierFees: 0, todaySupplierSpend: 0, todaySupplierOrders: 0,
     unlocked: false, won: false, muted: false, playTime: 0, manualClicks: 0, totalEarned: 0, lemonadeSales: 0,
-    stats: { invPurchases: 0, cogsTotal: 0, ordersPlaced: 0, wagesPaid: 0, bonusIncome: 0 },
+    stats: { invPurchases: 0, cogsTotal: 0, ordersPlaced: 0, wagesPaid: 0, bonusIncome: 0, supplierFees: 0, supplierSpend: 0, supplierOrders: 0 },
     milestones: {}, lastSeen: Date.now(), px: SPAWN.x, pz: SPAWN.z, yaw: SPAWN.yaw, pitch: SPAWN.pitch
   };
 }
@@ -33,7 +37,8 @@ const GAME = {
   app: 'biz', selected: null, savedAtBoot: false, awayInfo: null, forcePlay: false, lastHour: null, hourLedger: null, rainAllowed: true,
   empSeq: 1, orderSeq: 1, staffBiz: null, stockBiz: null, stockTab: 'supplies', stockStatus: {}, lastStockAlertAt: 0, simQuiet: false, stockVisAt: 0,
   specialKey: null, specialPreviewKey: null, specialActive: undefined, specialBannerAt: 0,
-  staffAI: { maker: { cd: 0, hintCd: 0 }, seller: { cd: 0 } }
+  staffAI: { maker: { cd: 0, hintCd: 0 }, seller: { cd: 0 } },
+  supplierAcc: 0, supplierWarnAt: 0, supplierBlockedUntil: 0
 };
 let keys = {}, vel = { x: 0, z: 0 }, onGround = true, vy = 0, locked = false, currentInteract = null, currentTalk = null, currentKit = null, textTimer = 0;
 let lastStep = 0, workCd = {}, lastHornSnd = 0, ambientT = 0, startCamT = 0;
@@ -278,7 +283,7 @@ function checkStaffUnlock() {
 function staffUnlockReveal(reason) {
   if (GAME.phoneOpen) closePhone(false);
   const viaBiz = reason === 'carwash';
-  showModal(`<div class="badge">🎉 Nyt system låst op</div><h2>Medarbejdersystemet er åbent!</h2><p class="story">${viaBiz ? 'Du ejer nu <b>Bilvask</b> – og dermed' : `Du har fået <b>${fmtMoney(STAFF_UNLOCK_MONEY)}</b> – og nu`} er medarbejdersystemet låst op permanent. Åbn telefonen (<b>P</b>) og vælg <b>👥 Personale</b> for at ansætte faste medarbejdere i <b>alle</b> dine virksomheder.</p><ul class="how"><li><span>👥</span><div><b>Faste pladser i rækkefølge:</b> Plads nr. 1 koster <b>$500</b>, nr. 2 <b>$1.000</b>, nr. 3 <b>$1.500</b> osv. Rækkefølgen følger virksomhedens egne roller (fx Bilvask: Bilvasker, Bilvasker, Indvendig rengøring, Kasse, Vedligeholdelse, Bilvaskechef). Fastarbejde – kun <b>Ansæt</b> og <b>Fyr</b>.</div></li><li><span>💰</span><div><b>Løn:</b> Ingen timeløn. Hver ansat får <b>2 % af virksomhedens daglige indtjening</b> – pengene står som "skyldig løn" og udbetales automatisk ved midnat (eller når du bruger "Gem & skip natten").</div></li><li><span>📦</span><div><b>Supplies:</b> Under <b>📦 Lager</b> er der to faner: <b>📦 Supplies</b> (3 faste varer + bonusvarer) og <b>🏗️ Lageropgraderinger</b>. Bestil med den store knap – pengene trækkes straks.</div></li></ul><button class="cta" data-mact="close" type="button">Fedt – vis mig telefonen!</button>`);
+  showModal(`<div class="badge">🎉 Nyt system låst op</div><h2>Medarbejdersystemet er åbent!</h2><p class="story">${viaBiz ? 'Du ejer nu <b>Bilvask</b> – og dermed' : `Du har fået <b>${fmtMoney(STAFF_UNLOCK_MONEY)}</b> – og nu`} er medarbejdersystemet låst op permanent. Åbn telefonen (<b>P</b>) og vælg <b>👥 Personale</b> for at ansætte faste medarbejdere i <b>alle</b> dine virksomheder.</p><ul class="how"><li><span>👥</span><div><b>Faste pladser i rækkefølge:</b> Plads nr. 1 koster <b>$500</b>, nr. 2 <b>$1.000</b>, nr. 3 <b>$1.500</b> osv. Rækkefølgen følger virksomhedens egne roller (fx Bilvask: Bilvasker, Bilvasker, Indvendig rengøring, Kasse, Vedligeholdelse, Bilvaskechef). Fastarbejde – kun <b>Ansæt</b> og <b>Fyr</b>.</div></li><li><span>💰</span><div><b>Løn:</b> Ingen timeløn. Hver ansat får <b>2 % af virksomhedens daglige indtjening</b> – pengene står som "skyldig løn" og udbetales automatisk ved midnat (eller når du bruger "Gem & skip natten").</div></li><li><span>📦</span><div><b>Supplies:</b> Under <b>📦 Lager</b> er der to faner: <b>📦 Supplies</b> (3 faste varer + bonusvarer) og <b>🏗️ Lageropgraderinger</b>. Bestil med den store knap – pengene trækkes straks. <b>Eller ansæt en Indkøber (supplier) til $2.000</b> under Personale – så køber han automatisk de 3 faste varer ind i alle dine virksomheder og tager 30 % af hvert salg.</div></li></ul><button class="cta" data-mact="close" type="button">Fedt – vis mig telefonen!</button>`);
   sfx.unlock();
 }
 
@@ -302,6 +307,7 @@ function settleDailyWages() {
   S.bank -= paid; S.stats.wagesPaid = (S.stats.wagesPaid || 0) + paid;
   if (!S.todayRevenue) S.todayRevenue = {};
   for (const def of BIZ) S.todayRevenue[def.id] = 0;
+  S.todaySupplierFees = 0; S.todaySupplierSpend = 0; S.todaySupplierOrders = 0; // dagens tal for indkøberen nulstilles ved midnat
   if (total > 0 && !GAME.simQuiet) {
     toast(`<div class="toast-ico">💼</div><div><b>Dagens løn er udbetalt: ${fmtMoney(paid)}</b><span>${count} medarbejder${count === 1 ? '' : 'e'} fik 2 % af dagens indtjening i deres virksomhed.${paid + 0.005 < total ? ' (Kontoen kunne ikke dække hele beløbet.)' : ''}</span></div>`, 'teal');
   }
@@ -318,6 +324,117 @@ function spendBlocked(cost, showToast) {
   }
   return true;
 }
+/* ------------------------------ Indkøber (supplier) ------------------- */
+// Global hjælper, der køber de 3 faste varer ind i ALLE dine virksomheder, når lageret er ved at løbe tør.
+// Han koster $2.000 at ansætte og tager 30 % af hvert salg (alle indtægter) i stedet for timeløn.
+// Bonusvarer køber han ikke – dem bestiller du selv i telefonen (P → 📦 Lager → Supplies).
+function supplierActive() { const S = GAME.state; return !!S.supplier; }
+function supplierFeeFor(amount) { return supplierActive() ? Math.max(0, amount) * SUPPLIER_FEE : 0; } // præcis 30 % – ikke afrundet pr. frame (timeindtægt kommer i små bidder)
+function addSupplierFee(fee) { if (!(fee > 0)) return; const S = GAME.state; S.stats.supplierFees = (S.stats.supplierFees || 0) + fee; S.todaySupplierFees = (S.todaySupplierFees || 0) + fee; }
+function hireSupplier() {
+  const S = GAME.state;
+  if (S.supplier) return false;
+  if (!S.unlocked) { sfx.deny(); toast(`<div class="toast-ico">🔒</div><div><b>Medarbejdersystemet er låst</b><span>Du låser Personale op, når du har fået <b>${fmtMoney(STAFF_UNLOCK_MONEY)}</b> – du har <b>${fmtMoney(Math.min(STAFF_UNLOCK_MONEY, staffProgressMoney()))}</b> indtil videre.</span></div>`, 'red'); return false; }
+  if (S.bank + 1e-6 < SUPPLIER_PRICE) { sfx.deny(); toast(`<div class="toast-ico">💳</div><div><b>Ikke nok penge</b><span>Indkøberen (supplier) koster ${fmtMoney(SUPPLIER_PRICE)} at ansætte – du mangler ${fmtMoney(SUPPLIER_PRICE - S.bank)}.</span></div>`, 'red'); return false; }
+  if (spendBlocked(SUPPLIER_PRICE, true)) return false;
+  S.bank -= SUPPLIER_PRICE;
+  const nm = SUPPLIER_NAMES[Math.floor(Math.random() * SUPPLIER_NAMES.length)];
+  S.supplier = { name: nm, hiredAt: S.totalMinutes };
+  GAME.supplierAcc = 0; GAME.supplierWarnAt = 0; GAME.supplierBlockedUntil = 0;
+  sfx.tone(520, 0.07, 'triangle', 0.035, 0, 760); sfx.tone(780, 0.12, 'triangle', 0.035, 0.07);
+  toast(`<div class="toast-ico">📦</div><div><b>${nm} er ansat som Indkøber (supplier)</b><span>Betalt: ${fmtMoney(SUPPLIER_PRICE)}. Han køber automatisk de 3 faste varer ind i alle dine virksomheder, når lageret er ved at løbe tør – og tager <b>30 % af hvert salg</b> i stedet for timeløn.</span></div>`, 'mint');
+  HUD.dirty = true; save(); if (GAME.phoneOpen) renderPhone();
+  supplierTick(false); // tjek lageret med det samme, så man ser ham gå i gang
+  if (GAME.phoneOpen && GAME.app === 'staff') renderPhone();
+  return true;
+}
+function fireSupplier() {
+  const S = GAME.state; if (!S.supplier) return;
+  const nm = S.supplier.name; S.supplier = null; GAME.supplierBlockedUntil = 0; GAME.supplierAcc = 0;
+  sfx.tone(420, 0.07, 'triangle', 0.028, 0, 300);
+  toast(`<div class="toast-ico">👋</div><div><b>${htmlEsc(nm)} er fyret som Indkøber</b><span>Han tager ikke længere 30 % af salget – og du bestiller selv varer igen. Bestillinger, der allerede er på vej, kommer stadig.</span></div>`, 'teal');
+  HUD.dirty = true; save(); if (GAME.phoneOpen) renderPhone();
+}
+// Hvor meget skal indkøberen holde på lageret af hver fast vare?
+// Almindelige virksomheder: op til startbeholdningen, når lageret falder til reorder-grænsen.
+// Lemonadeboden (fysisk bod med hurtigt salg og lang leveringstid): op til lagerkapaciteten (dog højst 21 kasser på hylden, så der er plads til bonusvarer), og han bestiller allerede ved 80 %.
+function supplierPlan(def) {
+  const req = def.requiredItems || [];
+  if (!req.length) return [];
+  if (def.id === 'lemonade') {
+    const sumStart = req.reduce((a, it) => a + it.start, 0) || 1;
+    const cap = stockCapacityOf('lemonade'); let room = Math.max(sumStart, cap - 4);
+    const calc = (r) => req.map((it) => Math.max(it.start, Math.floor(r * it.start / sumStart)));
+    let targets = calc(room); let guard = 0;
+    while (guard++ < 220) {
+      const crates = req.reduce((a, it, i) => a + Math.ceil(targets[i] / (it.crateUnits || 8)), 0);
+      if (crates <= 21 || room <= sumStart) break;
+      room -= 1; targets = calc(room);
+    }
+    return req.map((it, i) => ({ it, target: targets[i], trigger: Math.max(it.reorder, Math.ceil(targets[i] * 0.8)) }));
+  }
+  return req.map((it) => ({ it, target: it.start, trigger: it.reorder }));
+}
+let supplierTickBusy = false;
+function supplierTick(quiet) {
+  const S = GAME.state; if (!supplierActive() || supplierTickBusy) return 0;
+  supplierTickBusy = true;
+  let totalCost = 0, totalOrders = 0; const lines = []; let blockedByMoney = false, blockedName = '';
+  try {
+    for (const def of BIZ) {
+      if (!S.owned[def.id]) continue;
+      const st = stockOf(def.id); const plan = supplierPlan(def); if (!plan.length) continue;
+      const ordered = [];
+      for (const p of plan) {
+        const it = p.it; const have = st.items[it.id] || 0; const pend = pendingQty(def.id, it.id); const avail = have + pend;
+        if (avail > p.trigger) continue;
+        let qty = Math.ceil(p.target - avail); if (qty < 1) continue;
+        const free = Math.floor(stockFree(def.id)); qty = Math.min(qty, free); if (qty < 1) continue;
+        // Han må ikke bruge penge, der er reserveret til skyldig løn – og kontoen skal kunne betale.
+        const spendable = Math.max(0, S.bank - owedWagesNow());
+        const maxQty = Math.floor((spendable + 1e-9) / it.cost);
+        if (maxQty < 1) { blockedByMoney = true; blockedName = it.name; continue; }
+        if (qty > maxQty) { qty = maxQty; blockedByMoney = true; blockedName = it.name; }
+        const cost = Math.round(it.cost * qty * 100) / 100;
+        if (cost > spendable + 1e-6) { blockedByMoney = true; blockedName = it.name; continue; }
+        S.bank -= cost;
+        S.stats.invPurchases = (S.stats.invPurchases || 0) + cost;
+        S.stats.supplierOrders = (S.stats.supplierOrders || 0) + 1;
+        S.stats.supplierSpend = (S.stats.supplierSpend || 0) + cost;
+        S.todaySupplierOrders = (S.todaySupplierOrders || 0) + 1;
+        S.todaySupplierSpend = (S.todaySupplierSpend || 0) + cost;
+        const eta = S.totalMinutes + DATA3D.STOCK_DELIVERY_MINUTES;
+        st.orders.push({ id: 'o' + (GAME.orderSeq++), itemId: it.id, qty, cost, placedAt: S.totalMinutes, eta, status: 'pending' });
+        ordered.push({ name: it.name, qty, cost });
+        totalCost += cost; totalOrders++;
+      }
+      if (ordered.length) lines.push(`${def.icon} ${def.name}: ` + ordered.map((o) => `${fmtQty(o.qty)} × ${o.name}`).join(', '));
+    }
+  } finally { supplierTickBusy = false; }
+  totalCost = Math.round(totalCost * 100) / 100;
+  if (blockedByMoney) {
+    GAME.supplierBlockedUntil = performance.now() + 8000;
+    const now = performance.now();
+    if (totalOrders === 0 && !quiet && !GAME.simQuiet && (!GAME.supplierWarnAt || now - GAME.supplierWarnAt > 25000)) {
+      GAME.supplierWarnAt = now;
+      toast(`<div class="toast-ico">📦</div><div><b>Indkøberen mangler penge til at bestille</b><span>Der er ikke råd til mere ${htmlEsc(blockedName)} lige nu (der skal også være til skyldig løn). Så snart der kommer penge ind fra salget, bestiller han igen.</span></div>`, 'red', 6000);
+    }
+  } else GAME.supplierBlockedUntil = 0;
+  if (totalOrders > 0) {
+    if (!quiet && !GAME.simQuiet) {
+      toast(`<div class="toast-ico">📦</div><div><b>Indkøberen har bestilt nye varer – ${fmtMoney(totalCost)}</b><span>${lines.slice(0, 4).join('<br>')}${lines.length > 4 ? '<br>…' : ''}<br>Leveres om ${DATA3D.STOCK_DELIVERY_MINUTES} min – pengene er trukket.</span></div>`, 'teal');
+    }
+    HUD.dirty = true; save();
+  }
+  return totalOrders;
+}
+function updateSupplier(dt) {
+  if (!supplierActive()) return;
+  GAME.supplierAcc = (GAME.supplierAcc || 0) + dt;
+  if (GAME.supplierAcc < 1.5) return;
+  GAME.supplierAcc = 0;
+  supplierTick(false);
+}
 /* ------------------------------ stock / orders ------------------------ */
 function stockOf(bizId) {
   const S = GAME.state;
@@ -325,9 +442,9 @@ function stockOf(bizId) {
   const st = S.stock[bizId]; if (!st.orders) st.orders = []; if (!st.history) st.history = []; if (!st.items) st.items = {}; delete st.auto;
   return st;
 }
-function pendingQty(bizId, itemId) { let n = 0; for (const o of stockOf(bizId).orders) if (o.itemId === itemId) n += o.qty; return n; }
+function pendingQty(bizId, itemId) { let n = 0; for (const o of stockOf(bizId).orders) if (o.itemId === itemId) n += Math.max(0, o.qty - (o.delivered || 0)); return n; }
 function stockTotalQty(bizId) { const def = DATA3D.byId[bizId]; const st = stockOf(bizId); let n = 0; for (const it of def.items) n += Math.max(0, st.items[it.id] || 0); return n; }
-function stockUsed(bizId) { const st = stockOf(bizId); let n = 0; for (const o of st.orders) n += o.qty; return stockTotalQty(bizId) + n; }
+function stockUsed(bizId) { const st = stockOf(bizId); let n = 0; for (const o of st.orders) n += Math.max(0, o.qty - (o.delivered || 0)); return stockTotalQty(bizId) + n; }
 function stockCapacityOf(bizId) { return DATA3D.stockCapacity(DATA3D.byId[bizId], stockOf(bizId).level || 0); }
 function stockFree(bizId) { return stockCapacityOf(bizId) - stockUsed(bizId); }
 function stockFill(bizId) { return Math.min(1, stockTotalQty(bizId) / Math.max(1, stockCapacityOf(bizId))); }
@@ -419,7 +536,8 @@ function checkStockAlerts() {
       const prev = GAME.stockStatus[def.id + '|' + it.id];
       GAME.stockStatus[def.id + '|' + it.id] = status;
       const rank = { green: 0, yellow: 1, red: 2, out: 3 };
-      if (prev != null && rank[status] > rank[prev]) msgs.push({ def, it, status, q });
+      // Har du en indkøber, holder han lageret – så skal du ikke forstyrres med "bestil mere"-advarsler
+      if (prev != null && rank[status] > rank[prev] && !supplierActive()) msgs.push({ def, it, status, q });
     }
   }
   if (msgs.length) {
@@ -500,13 +618,14 @@ function ratesFor(id, hour) {
   // Lemonadeboden er fysisk: pengene kommer kun fra glas, der faktisk bliver solgt (af dig eller Salgsmedarbejderen),
   // og råvarerne bruges kun, når der faktisk blandes. Ingen abstrakt omsætning/timeindtjening eller skjult vareforbrug.
   if (def.id === 'lemonade') {
-    return { open, d, cap, rev: 0, baseRev: 0, bonusRev: 0, trickle: 0, bonus: incomeBonus(), supply: 1, flow: 0, wages: 0, cogs: 0, variable: 0, fixed: def.fixed, expenses: def.fixed, net: -def.fixed, autoRev: 0, physical: true };
+    return { open, d, cap, rev: 0, baseRev: 0, bonusRev: 0, trickle: 0, bonus: incomeBonus(), supply: 1, flow: 0, wages: 0, cogs: 0, variable: 0, fixed: def.fixed, expenses: def.fixed, net: -def.fixed, autoRev: 0, physical: true, supplier: 0 };
   }
   if (def.perCar) {
     const canDo = carwashCanWash(); const e = (open && canDo) ? carwashExpected(hour, false, 1) : { cars: 0, rev: 0, baseRev: 0, bonusRev: 0, cogs: 0 };
     const wages = Math.round(nEmp * DATA3D.EMPLOYEE_PROFIT_SHARE * e.rev * 100) / 100;
-    const expenses = wages + e.cogs + def.fixed; const net = e.rev - expenses;
-    return { open, d, cap, rev: e.rev, baseRev: e.baseRev, bonusRev: e.bonusRev, trickle: 0, bonus: incomeBonus(), supply: canDo ? 1 : 0, flow: e.cars, cars: e.cars, wages, cogs: e.cogs, variable: e.cogs, fixed: def.fixed, expenses, net, autoRev: e.rev, perCar: true };
+    const supplier = supplierFeeFor(e.rev); // indkøberens 30 % af salget
+    const expenses = wages + e.cogs + supplier + def.fixed; const net = e.rev - expenses;
+    return { open, d, cap, rev: e.rev, baseRev: e.baseRev, bonusRev: e.bonusRev, trickle: 0, bonus: incomeBonus(), supply: canDo ? 1 : 0, flow: e.cars, cars: e.cars, wages, cogs: e.cogs, supplier, variable: e.cogs, fixed: def.fixed, expenses, net, autoRev: e.rev, perCar: true };
   }
   const supply = stockSupply(id); const bonus = incomeBonus();
   const flow = open ? (cap > 0.001 ? cap : DATA3D.PASSIVE_MANUAL_FACTOR) : 0;
@@ -523,8 +642,9 @@ function ratesFor(id, hour) {
   }
   const rev = baseRev + bonusRev; const cogs = reqCogs + bonusCogs;
   const wages = Math.round(nEmp * DATA3D.EMPLOYEE_PROFIT_SHARE * rev * 100) / 100;
-  const expenses = wages + cogs + def.fixed; const net = rev - expenses;
-  return { open, d, cap, rev, baseRev, bonusRev, trickle, bonus, supply, flow, wages, cogs, variable: cogs, fixed: def.fixed, expenses, net, autoRev };
+  const supplier = supplierFeeFor(rev); // indkøberens 30 % af salget
+  const expenses = wages + cogs + supplier + def.fixed; const net = rev - expenses;
+  return { open, d, cap, rev, baseRev, bonusRev, trickle, bonus, supply, flow, wages, cogs, supplier, variable: cogs, fixed: def.fixed, expenses, net, autoRev };
 }
 function avgNetAll() {
   let tot = 0;
@@ -583,10 +703,12 @@ function accrueHour(hour, dHours, offlineSim) {
           S.stats.bonusIncome = (S.stats.bonusIncome || 0) + bonusRev;
         }
       }
-      const net = rev - r.fixed * dHours - cogs;
+      const fee = supplierFeeFor(rev); // indkøberens 30 % af bilvask-salget
+      const net = rev - fee - r.fixed * dHours - cogs;
       S.bank += net; if (net > 0) S.totalEarned += net;
+      addSupplierFee(fee);
       const lcw = GAME.hourLedger[def.id] || (GAME.hourLedger[def.id] = { rev: 0, exp: 0, net: 0, openHours: 0, cogs: 0, wages: 0, purchases: 0 });
-      lcw.rev += rev; lcw.exp += r.fixed * dHours + cogs; lcw.net += net; if (r.open) lcw.openHours += dHours; lcw.cogs = (lcw.cogs || 0) + cogs;
+      lcw.rev += rev; lcw.exp += r.fixed * dHours + cogs + fee; lcw.net += net; if (r.open) lcw.openHours += dHours; lcw.cogs = (lcw.cogs || 0) + cogs; lcw.supplier = (lcw.supplier || 0) + fee;
       S.stats.cogsTotal = (S.stats.cogsTotal || 0) + cogs;
       addTodayRevenue(def.id, rev);
       continue;
@@ -601,11 +723,13 @@ function accrueHour(hour, dHours, offlineSim) {
       }
     }
     const revPeriod = r.baseRev * dHours + bonusIncome;
-    const net = revPeriod - r.fixed * dHours - actualCogs; // lønnen (2 % pr. ansat) afregnes først ved midnat
+    const fee = supplierFeeFor(revPeriod); // indkøberens 30 % af salget
+    const net = revPeriod - fee - r.fixed * dHours - actualCogs; // lønnen (2 % pr. ansat) afregnes først ved midnat
     S.bank += net; if (net > 0) S.totalEarned += net;
+    addSupplierFee(fee);
     const l = GAME.hourLedger[def.id] || (GAME.hourLedger[def.id] = { rev: 0, exp: 0, net: 0, openHours: 0, cogs: 0, wages: 0, purchases: 0 });
-    l.rev += revPeriod; l.exp += r.fixed * dHours + actualCogs; l.net += net; if (r.open) l.openHours += dHours;
-    l.cogs = (l.cogs || 0) + actualCogs;
+    l.rev += revPeriod; l.exp += r.fixed * dHours + actualCogs + fee; l.net += net; if (r.open) l.openHours += dHours;
+    l.cogs = (l.cogs || 0) + actualCogs; l.supplier = (l.supplier || 0) + fee;
     S.stats.cogsTotal = (S.stats.cogsTotal || 0) + actualCogs;
     S.stats.bonusIncome = (S.stats.bonusIncome || 0) + bonusIncome;
     addTodayRevenue(def.id, revPeriod);
@@ -614,13 +738,13 @@ function accrueHour(hour, dHours, offlineSim) {
   if (S.owned.lemonade && typeof W3D !== 'undefined' && W3D.refreshKit) W3D.refreshKit();
 }
 function finishHourReport(boundaryMin) {
-  const S = GAME.state; const L = GAME.hourLedger; let total = 0, rev = 0, cogs = 0;
-  for (const id in L) { total += L[id].net; rev += L[id].rev; cogs += L[id].cogs || 0; }
+  const S = GAME.state; const L = GAME.hourLedger; let total = 0, rev = 0, cogs = 0, sup = 0;
+  for (const id in L) { total += L[id].net; rev += L[id].rev; cogs += L[id].cogs || 0; sup += L[id].supplier || 0; }
   S.hourLedger = {};
   const hh = Math.floor(boundaryMin / 60) % 24;
   if (Object.keys(L).length && GAME.started && !GAME.simQuiet) {
     const pos = total >= 0;
-    toast(`<div class="toast-ico">${pos ? '🏦' : '⚠️'}</div><div><b>Timeafregning kl. ${String(hh).padStart(2, '0')}:00</b><span>Omsætning ${fmtMoney(rev)} · vareforbrug ${fmtMoney(cogs)} · netto <b>${fmtSigned(total)}</b> ført på kontoen</span></div>`, pos ? 'teal' : 'red');
+    toast(`<div class="toast-ico">${pos ? '🏦' : '⚠️'}</div><div><b>Timeafregning kl. ${String(hh).padStart(2, '0')}:00</b><span>Omsætning ${fmtMoney(rev)} · vareforbrug ${fmtMoney(cogs)}${sup > 0.005 ? ' · indkøber −' + fmtMoney(sup) : ''} · netto <b>${fmtSigned(total)}</b> ført på kontoen</span></div>`, pos ? 'teal' : 'red');
   }
 }
 function advanceClock(dt, offline) {
@@ -657,15 +781,17 @@ function updateWeather() {
 function simulateOffline(elapsedMs) {
   const S = GAME.state;
   const deltaMin = Math.min((elapsedMs / 1000) * (60 / DATA3D.SECONDS_PER_GAME_HOUR), DATA3D.OFFLINE_CAP_HOURS * 60);
-  if (!(deltaMin > 0.5)) return { gain: 0, gameMinutes: 0, realSeconds: elapsedMs / 1000, wagesPaid: 0 };
+  if (!(deltaMin > 0.5)) return { gain: 0, gameMinutes: 0, realSeconds: elapsedMs / 1000, wagesPaid: 0, supplierSpend: 0 };
   const before = S.bank; let cur = S.totalMinutes; const end = cur + deltaMin; let guard = 0;
   const wasQuiet = GAME.simQuiet; GAME.simQuiet = true;
+  const sp0 = S.stats.supplierSpend || 0;
   let wagesPaid = 0;
   while (cur < end - 1e-6 && guard++ < 260) {
     const nextB = (Math.floor(cur / 60 + 1e-9) + 1) * 60; const step = Math.min(end, nextB) - cur; const hour = Math.floor(cur / 60) % 24;
     const prevDay = Math.floor((cur + 1e-7) / 1440);
     accrueHour(hour, step / 60, true); cur += step; S.totalMinutes = cur;
-    finalizeOrdersUntil(cur); // leverancer, der var bestilt før offline-perioden, gennemføres (ingen auto-genbestilling)
+    if (supplierActive()) supplierTick(true); // indkøberen holder lageret fyldt, også mens du er væk (hans 30 % er trukket i accrueHour)
+    finalizeOrdersUntil(cur); // leverancer, der var bestilt før eller under offline-perioden, gennemføres
     if (Math.floor((cur + 1e-6) / 1440) > prevDay) { const ws = settleDailyWages(); wagesPaid += ws.paid; }
   }
   GAME.simQuiet = wasQuiet;
@@ -674,7 +800,8 @@ function simulateOffline(elapsedMs) {
   S.totalMinutes = end; GAME.hourLedger = {}; GAME.lastHour = null;
   refreshAllStockVisuals();
   if (typeof W3D !== 'undefined' && W3D.resetCarwash) W3D.resetCarwash();
-  return { gain: S.bank - before, gameMinutes: deltaMin, realSeconds: elapsedMs / 1000, capped: (elapsedMs / 1000) * 1.2 > DATA3D.OFFLINE_CAP_HOURS * 60, wagesPaid };
+  const supplierSpend = Math.round(((S.stats.supplierSpend || 0) - sp0) * 100) / 100;
+  return { gain: S.bank - before, gameMinutes: deltaMin, realSeconds: elapsedMs / 1000, capped: (elapsedMs / 1000) * 1.2 > DATA3D.OFFLINE_CAP_HOURS * 60, wagesPaid, supplierSpend };
 }
 
 /* ------------------------------ skip natten --------------------------- */
@@ -697,7 +824,7 @@ function skipNight() {
   if (!canSkipNight()) { sfx.deny(); return false; }
   const startMin = S.totalMinutes; const target = skipNightTarget();
   if (!(target > startMin + 1)) return false;
-  const before = S.bank;
+  const before = S.bank; const sp0 = S.stats.supplierSpend || 0;
   // ---- regn natten igennem (samme motor som offline-beregningen), uden toast-spam ----
   const wasQuiet = GAME.simQuiet; GAME.simQuiet = true;
   let cur = startMin, guard = 0, wagesPaid = 0;
@@ -705,6 +832,7 @@ function skipNight() {
     const nextB = (Math.floor(cur / 60 + 1e-9) + 1) * 60; const step = Math.min(target, nextB) - cur; const hour = Math.floor(cur / 60) % 24;
     const prevDay = Math.floor((cur + 1e-7) / 1440);
     accrueHour(hour, step / 60, true); cur += step; S.totalMinutes = cur;
+    if (supplierActive()) supplierTick(true); // indkøberen sørger for varer til næste dag
     finalizeOrdersUntil(cur);
     if (Math.floor((cur + 1e-6) / 1440) > prevDay) { const ws = settleDailyWages(); wagesPaid += ws.paid; }
   }
@@ -729,7 +857,9 @@ function skipNight() {
   updateHUD();
   sfx.tone(659, 0.22, 'triangle', 0.045, 0); sfx.tone(880, 0.34, 'triangle', 0.045, 0.15);
   const wageTxt = wagesPaid > 0 ? ` Heraf gik ${fmtMoney(wagesPaid)} til løn (2 % af dagens indtjening pr. ansat).` : '';
-  toast(`<div class="toast-ico">🌅</div><div><b>Godmorgen – natten er sprunget over! Dag ${nd.day} kl. ${fmtHM(nd.hour, nd.minute)}</b><span>Spillet blev gemt. Byen har regnet vareforbrug, faste udgifter og leverancer for ${fmtPlain(hours, 1)} timer: netto <b>${fmtSigned(gain)}</b>.${wageTxt} Butikkerne åbner igen – god fornøjelse!</span></div>`, gain >= 0 ? 'teal' : 'red');
+  const supSpend = Math.round(((S.stats.supplierSpend || 0) - sp0) * 100) / 100;
+  const supTxt = supSpend > 0.005 ? ` Indkøberen bestilte nye varer for ${fmtMoney(supSpend)}.` : '';
+  toast(`<div class="toast-ico">🌅</div><div><b>Godmorgen – natten er sprunget over! Dag ${nd.day} kl. ${fmtHM(nd.hour, nd.minute)}</b><span>Spillet blev gemt. Byen har regnet vareforbrug, faste udgifter og leverancer for ${fmtPlain(hours, 1)} timer: netto <b>${fmtSigned(gain)}</b>.${wageTxt}${supTxt} Butikkerne åbner igen – god fornøjelse!</span></div>`, gain >= 0 ? 'teal' : 'red');
   return true;
 }
 
@@ -1328,20 +1458,25 @@ function completeLemonadeSale(gi, byStaff) {
   // ⚡ Specialminut: glas med specialkombinationen giver 2× prisen (hele beløbet: grundpris + bonus)
   const spNow = lemonSpecialState(); const doubled = glassHasSpecial(glass.bonuses, spNow);
   const totalRev = doubled ? Math.round((val + bonusEarn) * 2 * 100) / 100 : val + bonusEarn;
-  S.bank += totalRev - cogsCost; S.totalEarned += totalRev;
+  const fee = supplierFeeFor(totalRev); // indkøberens 30 % af salget
+  const netPay = Math.round((totalRev - fee) * 100) / 100;
+  S.bank += totalRev - fee - cogsCost; S.totalEarned += totalRev;
+  addSupplierFee(fee);
   if (!byStaff) S.manualClicks++;
   S.stats.cogsTotal = (S.stats.cogsTotal || 0) + cogsCost; S.stats.bonusIncome = (S.stats.bonusIncome || 0) + bonusEarn;
   addTodayRevenue('lemonade', totalRev);
   const st = stockOf('lemonade'); st.items.i2 = Math.max(0, (st.items.i2 || 0) - 1); // glasset er solgt og væk fra lageret
   const hl = GAME.hourLedger.lemonade || (GAME.hourLedger.lemonade = { rev: 0, exp: 0, net: 0, openHours: 0, cogs: 0, wages: 0, purchases: 0 });
-  hl.rev += totalRev; hl.cogs = (hl.cogs || 0) + cogsCost; hl.exp += cogsCost; hl.net += totalRev - cogsCost;
+  hl.rev += totalRev; hl.cogs = (hl.cogs || 0) + cogsCost; hl.exp += cogsCost + fee; hl.supplier = (hl.supplier || 0) + fee; hl.net += totalRev - fee - cogsCost;
   if (byStaff) {
     // Solgt af Salgsmedarbejderen: pengene og bonussen tæller med, men den permanente +2 %-salgsbonus er forbeholdt dine egne salg
     S.stats.staffSales = (S.stats.staffSales || 0) + 1;
     if (typeof W3D !== 'undefined' && W3D.lemonade) W3D.lemonade.sellerServeT = 0.8;
-    floatText('+' + fmtMoney(totalRev) + (doubled ? ' ⚡ 2×' : '') + ' · solgt af sælger', 'blue');
+    floatText('+' + fmtMoney(netPay) + (doubled ? ' ⚡ 2×' : '') + ' · solgt af sælger', 'blue');
+    if (fee > 0) floatText('📦 Indkøber −30 %: −' + fmtMoney(fee), 'red', 0);
   } else {
-    floatText('+' + fmtMoney(totalRev) + (doubled ? ' ⚡ 2×' : ''));
+    floatText('+' + fmtMoney(netPay) + (doubled ? ' ⚡ 2×' : ''));
+    if (fee > 0) floatText('📦 Indkøber −30 %: −' + fmtMoney(fee), 'red', 0);
     if (doubled) floatText(`⚡ SPECIALMINUT · 2× pris (${specialNames(spNow)})`, 'big', 0);
     if (bonusEarn > 0.005) floatText('⭐ Bonusvarer +' + fmtMoney(doubled ? bonusEarn * 2 : bonusEarn), 'green', 0);
     S.lemonadeSales = (S.lemonadeSales || 0) + 1;
@@ -1421,7 +1556,8 @@ function manualWork(id) {
   if (missing.length) {
     if (now - (workCd[id] || 0) > 900) {
       const nm = missing.slice(0, 3).map((it) => it.name).join(', ') + (missing.length > 3 ? ' m.fl.' : '');
-      toast(`<div class="toast-ico">📦</div><div><b>${def.name} mangler varer: ${nm}</b><span>Udsolgt af de faste varer – aktiviteten er stoppet. Bestil mere i telefonen (P → 📦 Lager → Supplies).</span></div>`, 'red');
+      const supOn = supplierActive();
+      toast(`<div class="toast-ico">📦</div><div><b>${def.name} mangler varer: ${nm}</b><span>${supOn ? 'Indkøberen er på vej med mere lager – prøv igen om lidt.' : 'Udsolgt af de faste varer – aktiviteten er stoppet. Bestil mere i telefonen (P → 📦 Lager → Supplies).'}</span></div>`, 'red');
       sfx.deny();
     }
     return;
@@ -1440,13 +1576,17 @@ function manualWork(id) {
     if (it.bonus > 0) bonusEarn += used * it.bonus;
   }
   const totalRev = val + bonusEarn;
-  S.bank += totalRev - cogsCost; S.totalEarned += totalRev; S.manualClicks++;
+  const fee = supplierFeeFor(totalRev); // indkøberens 30 % af salget
+  const netPay = Math.round((totalRev - fee) * 100) / 100;
+  S.bank += totalRev - fee - cogsCost; S.totalEarned += totalRev; S.manualClicks++;
+  addSupplierFee(fee);
   S.stats.cogsTotal = (S.stats.cogsTotal || 0) + cogsCost;
   S.stats.bonusIncome = (S.stats.bonusIncome || 0) + bonusEarn;
   addTodayRevenue(id, totalRev);
   const hl = GAME.hourLedger[id] || (GAME.hourLedger[id] = { rev: 0, exp: 0, net: 0, openHours: 0, cogs: 0, wages: 0, purchases: 0 });
-  hl.rev += totalRev; hl.cogs = (hl.cogs || 0) + cogsCost; hl.exp += cogsCost; hl.net += totalRev - cogsCost;
-  floatText('+' + fmtMoney(val), id === 'lemonade' ? '' : 'blue');
+  hl.rev += totalRev; hl.cogs = (hl.cogs || 0) + cogsCost; hl.exp += cogsCost + fee; hl.supplier = (hl.supplier || 0) + fee; hl.net += totalRev - fee - cogsCost;
+  floatText('+' + fmtMoney(netPay), id === 'lemonade' ? '' : 'blue');
+  if (fee > 0) floatText('📦 Indkøber −30 %: −' + fmtMoney(fee), 'red', 0);
   if (bonusEarn > 0.005) floatText('⭐ Bonusvarer +' + fmtMoney(bonusEarn), 'green', 0);
   if (id === 'lemonade') {
     // Hvert solgt lemonade hæver indkomsten med 2 % fra og med næste salg
@@ -1552,6 +1692,11 @@ function loadSaved() {
     if (p.todayRevenue && typeof p.todayRevenue === 'object') {
       for (const def of BIZ) S.todayRevenue[def.id] = Math.max(0, num(p.todayRevenue[def.id], 0));
     }
+    // ---- indkøber (supplier): ansat eller ej + dagens tal ----
+    S.supplier = (p.supplier && typeof p.supplier === 'object' && p.supplier.name) ? { name: String(p.supplier.name).slice(0, 24), hiredAt: Math.max(0, num(p.supplier.hiredAt, 0)) } : null;
+    S.todaySupplierFees = Math.max(0, num(p.todaySupplierFees, 0));
+    S.todaySupplierSpend = Math.max(0, num(p.todaySupplierSpend, 0));
+    S.todaySupplierOrders = Math.max(0, Math.floor(num(p.todaySupplierOrders, 0)));
     // ---- fysisk lemonadebod: kasser, blender og glas ----
     if (p.kit && typeof p.kit === 'object') {
       const k = S.kit; const validIds = new Set(DATA3D.byId.lemonade.items.map((it) => it.id));
@@ -1585,6 +1730,7 @@ function loadSaved() {
     if (p.stats && typeof p.stats === 'object') {
       S.stats.invPurchases = num(p.stats.invPurchases, 0); S.stats.cogsTotal = num(p.stats.cogsTotal, 0);
       S.stats.ordersPlaced = num(p.stats.ordersPlaced, 0); S.stats.wagesPaid = num(p.stats.wagesPaid, 0); S.stats.bonusIncome = num(p.stats.bonusIncome, 0);
+      S.stats.supplierFees = num(p.stats.supplierFees, 0); S.stats.supplierSpend = num(p.stats.supplierSpend, 0); S.stats.supplierOrders = num(p.stats.supplierOrders, 0);
     }
     GAME.orderSeq = Math.max(1, maxOrder + 1);
     if (p.milestones) for (const m of DATA3D.MILESTONES) if (p.milestones[m.id]) S.milestones[m.id] = true;
@@ -1603,6 +1749,7 @@ function resetGame() {
   GAME.orderSeq = 1; GAME.staffBiz = null; GAME.stockBiz = null; GAME.stockTab = 'supplies'; GAME.stockStatus = {};
   GAME.specialKey = null; GAME.specialActive = undefined; GAME.specialPreviewKey = null; hideSpecialBanner();
   GAME.staffAI = { maker: { cd: 0, hintCd: 0 }, seller: { cd: 0 } };
+  GAME.supplierAcc = 0; GAME.supplierWarnAt = 0; GAME.supplierBlockedUntil = 0;
   for (const b of BIZ) W3D.setOwned(b.id, false);
   for (const b of W3D.buildingList) { b.empSig = ''; for (const e of b.empNpcs) b.interior.remove(e.p.group); b.empNpcs = []; for (const c of b.custNpcs) b.interior.remove(c.p.group); b.custNpcs = []; if (b.doorOpen) toggleDoor(b); }
   if (W3D.initLemonade) W3D.initLemonade(); // rydder kunder, ansatte-NPC'er og den fysiske bod (kasser/blender/glas)
@@ -1710,7 +1857,29 @@ function upgradeStock(bizId) {
   toast(`<div class="toast-ico">🏗️</div><div><b>${def.name}: lageret er nu niveau ${st.level} / ${def.stockUpgradeMax}</b><span>Ny kapacitet: ${NF0.format(stockCapacityOf(bizId))} enheder (+25 %).</span></div>`, 'mint');
   HUD.dirty = true; save(); if (GAME.phoneOpen) renderPhone();
 }
-/* ---- 👥 Personale: nummererede faste pladser, Ansæt / Fyr ---- */
+/* ---- 👥 Personale: indkøber (supplier) + nummererede faste pladser, Ansæt / Fyr ---- */
+function supplierPhoneHTML() {
+  const S = GAME.state; const sup = S.supplier;
+  if (sup) {
+    const fees = Math.max(0, S.todaySupplierFees || 0), spend = Math.max(0, S.todaySupplierSpend || 0), ords = S.todaySupplierOrders || 0;
+    return `<div class="staff-biz supplier-card"><div class="staff-biz-head">
+      <span class="sb-ico">📦</span>
+      <div><h4>Indkøber (supplier) · ${htmlEsc(sup.name)}</h4><small>Ansat · køber automatisk de 3 faste varer ind i alle dine virksomheder · tager <b>30 % af hvert salg</b></small></div>
+    </div>
+    <div class="pay-line"><span>📦 Gebyr i dag: <b>${fmtMoney(fees)}</b></span><span class="pay-note">30 % af al omsætning · trækkes ved hvert salg</span></div>
+    <div class="pay-line"><span>🚚 Indkøb i dag: <b>${fmtMoney(spend)}</b></span><span class="pay-note">${ords} bestilling${ords === 1 ? '' : 'er'} lagt automatisk · ingen timeløn</span></div>
+    <div class="slot-list"><div class="slot-row filled"><span class="slot-num">📦</span><div class="slot-main"><b>Indkøber</b><small>${htmlEsc(sup.name)} · <em class="rr-status work">På arbejde</em> · køber kun de 3 faste varer (ikke bonusvarer)</small></div><button type="button" class="mini-btn danger" data-supplier="fire">Fyr</button></div></div>
+  </div>`;
+  }
+  const canPay = S.bank + 1e-6 >= SUPPLIER_PRICE;
+  return `<div class="staff-biz supplier-card"><div class="staff-biz-head">
+      <span class="sb-ico">📦</span>
+      <div><h4>Indkøber (supplier)</h4><small>Én fast hjælper til alle dine virksomheder · koster ${fmtMoney(SUPPLIER_PRICE)} at ansætte</small></div>
+    </div>
+    <div class="pay-line"><span>📦 Køber automatisk de 3 faste varer ind, når lageret er ved at løbe tør</span><span class="pay-note">i alle dine virksomheder – bonusvarer køber han ikke</span></div>
+    <div class="slot-list"><div class="slot-row"><span class="slot-num">📦</span><div class="slot-main"><b>Indkøber</b><small>Tager i stedet <b>30 % af hvert salg</b> (lemonadesalg, bilvask, manuelt arbejde og timeindtægt) – ingen timeløn</small></div><button type="button" class="btn btn-buy hire-btn" data-supplier="hire" ${canPay ? '' : 'disabled'}>Ansæt · ${fmtMoney(SUPPLIER_PRICE)}</button></div></div>
+  </div>`;
+}
 function phoneStaffHTML() {
   const S = GAME.state, hour = dayInfo(S.totalMinutes).hour;
   if (!S.unlocked) {
@@ -1721,6 +1890,7 @@ function phoneStaffHTML() {
   const openNow = DATA3D.isOpenAt(def, hour); const owedBiz = owedWagesBiz(bizId); const todayRev = todayRevenueOf(bizId); const nEmp = filledCount(bizId);
   const owedAll = owedWagesNow();
   let html = `<div class="ph-card ph-slim"><h3>👥 Personale</h3><p>Faste pladser i rækkefølge: nr. 1 koster <b>$500</b>, nr. 2 <b>$1.000</b>, nr. 3 <b>$1.500</b> … Fastarbejde – kun Ansæt / Fyr.</p>${bizChipsHTML('data-sbiz', bizId, () => '')}</div>`;
+  html += supplierPhoneHTML();
   html += `<div class="staff-biz"><div class="staff-biz-head">
       <span class="sb-ico">${def.icon}</span>
       <div><h4>${def.name}</h4><small>${nEmp} ansat${nEmp === 1 ? '' : 'e'} · ${openNow ? 'åbent nu' : 'lukket nu'} · dagens indtjening ${fmtMoney(todayRev)}</small></div>
@@ -1821,6 +1991,8 @@ function phoneOverviewHTML() {
         <div class="ov-stat"><span>Netto pr. time (gns.)</span><b style="color:${avg >= 0 ? '#8ff0b5' : '#ff9aa8'}">${fmtSigned(avg)}</b></div>
         <div class="ov-stat"><span>Virksomheder</span><b>${owned} / ${BIZ.length}</b></div>
         <div class="ov-stat"><span>Ansatte</span><b>${S.unlocked ? staffCountAll() : 'Låst'}</b></div>
+        <div class="ov-stat"><span>Indkøber (supplier)</span><b style="color:${S.supplier ? '#ffcf5c' : '#9fb0c9'}">${S.supplier ? '📦 ' + htmlEsc(S.supplier.name) + ' · 30 %' : 'Ikke ansat'}</b></div>
+        ${S.supplier ? `<div class="ov-stat"><span>Indkøber-gebyr i dag</span><b style="color:#ff9aa8">−${fmtMoney(Math.max(0, S.todaySupplierFees || 0))}</b></div>` : ''}
         <div class="ov-stat"><span>Vejr</span><b>${weather === 'rain' ? '🌧️ Regn' : weather === 'cloudy' ? '⛅ Overskyet' : '☀️ Klart'}</b></div>
         <div class="ov-stat"><span>Lemonade-bonus</span><b style="color:#ffe08a">+${fmtPct(bonusPct())} %</b></div>
       </div>
@@ -1878,13 +2050,21 @@ function updateHUD() {
   const obj = objectiveInfo(); $('objectiveText').textContent = obj.text; $('objectiveSub').textContent = obj.sub;
   const staffEl = $('staffText');
   if (!S.unlocked) { staffEl.textContent = `🔒 Lås op ved ${fmtMoney(STAFF_UNLOCK_MONEY)} (du har ${fmtMoney(Math.min(STAFF_UNLOCK_MONEY, staffProgressMoney()))})`; staffEl.className = 'locked'; }
-  else { const n = staffCountAll(); const owed = owedWagesNow(); staffEl.textContent = n > 0 ? `${n} ansat${n === 1 ? '' : 'e'} · skyldig løn ${fmtMoney(owed)}` : 'Låst op! Ansæt via telefon (P) → Personale'; staffEl.className = 'unlocked'; }
+  else {
+    const n = staffCountAll(); const owed = owedWagesNow(); const supTxt = S.supplier ? ` · 📦 Indkøber (30 %)` : '';
+    staffEl.textContent = (n > 0 ? `${n} ansat${n === 1 ? '' : 'e'} · skyldig løn ${fmtMoney(owed)}` : (S.supplier ? 'Ingen firmamedarbejdere endnu' : 'Låst op! Ansæt via telefon (P) → Personale')) + supTxt; staffEl.className = 'unlocked';
+  }
   const skipBtn = $('skipNightBtn');
   if (skipBtn) skipBtn.classList.toggle('hidden', !(GAME.started && !GAME.modalOpen && !GAME.phoneOpen && canSkipNight()));
   const hsEl = $('hudStock');
   if (hsEl) {
     const sw = stockWarnSummary();
-    if (sw.red > 0) { hsEl.textContent = '📦 ' + sw.red + ' vare' + (sw.red === 1 ? '' : 'r') + ' mangler'; hsEl.className = 'hud-bonus stock-pill bad'; }
+    if (supplierActive()) {
+      // Indkøberen holder øje med lageret – vis hans status i stedet for "bestil mere"-advarsler
+      if (GAME.supplierBlockedUntil && performance.now() < GAME.supplierBlockedUntil) { hsEl.textContent = '📦 Indkøber mangler penge'; hsEl.className = 'hud-bonus stock-pill bad'; }
+      else { hsEl.textContent = '📦 Indkøber holder lageret · 30 %'; hsEl.className = 'hud-bonus stock-pill ok'; }
+    }
+    else if (sw.red > 0) { hsEl.textContent = '📦 ' + sw.red + ' vare' + (sw.red === 1 ? '' : 'r') + ' mangler'; hsEl.className = 'hud-bonus stock-pill bad'; }
     else if (sw.yellow > 0) { hsEl.textContent = '📦 ' + sw.yellow + ' vare' + (sw.yellow === 1 ? '' : 'r') + ' lave'; hsEl.className = 'hud-bonus stock-pill warn'; }
     else { hsEl.textContent = '📦 Lager OK'; hsEl.className = 'hud-bonus stock-pill ok'; }
   }
@@ -1961,6 +2141,7 @@ function bindEvents() {
     if (ds.buy) { sfx.init(); buyBusiness(ds.buy); return; }
     if (ds.hire) { const [biz, i] = ds.hire.split('|'); sfx.init(); hireSlot(biz, Number(i)); return; }
     if (ds.fire) { const [biz, i] = ds.fire.split('|'); sfx.init(); fireSlot(biz, Number(i)); return; }
+    if (ds.supplier) { sfx.init(); if (ds.supplier === 'hire') hireSupplier(); else if (ds.supplier === 'fire') fireSupplier(); return; }
     if (ds.gotoApp) { GAME.app = ds.gotoApp; sfx.ui(); renderPhone(); $('phoneBody').scrollTop = 0; return; }
     if (ds.gotoStock) { GAME.stockBiz = ds.gotoStock; GAME.app = 'stock'; GAME.stockTab = 'supplies'; sfx.ui(); renderPhone(); $('phoneBody').scrollTop = 0; return; }
     if (ds.sbiz) { GAME.staffBiz = ds.sbiz; sfx.ui(); renderPhone(); $('phoneBody').scrollTop = 0; return; }
@@ -2023,7 +2204,8 @@ function showHelpModal() {
       <li><span>📱</span><div><b>Telefonen (P):</b> Køb nye virksomheder, administrer medarbejdere og lager, se milepæle og overblik.</div></li>
       <li><span>🚗</span><div><b>Bilvask (drive-in):</b> Biler kører selv ind gennem <b>porten</b> i facaden, vaskes i hallen og kører ud bagom. <b>Hver bil giver $120</b> – du skal ikke trykke på nogen knap. Der bruges 1 Bilshampoo, 2 Vand og 1 Glasrens pr. bil (alle $10/enhed). <b>Bonusvarer</b> (valgfrie, f.eks. Polermiddel +$24) sælges også pr. bil og giver deres bonus med det samme, så længe der er nok på lager. Flere bilvaskere gør bilen færdig hurtigere, og mere personale giver flere biler i timen.</div></li>
       <li><span>👥</span><div><b>Medarbejdere (låses op, når du har fået $1.000):</b> Hver virksomhed har en fast række <b>nummererede pladser</b> efter virksomhedens egne roller: nr. 1 koster <b>$500</b>, nr. 2 $1.000, nr. 3 $1.500 osv. Der er kun to knapper: <b>Ansæt</b> og <b>Fyr</b> (gratis – pladsen kan genansættes til samme pris). Alle arbejder hele åbningstiden. <b>Løn:</b> Ingen timeløn – hver ansat får <b>2 % af virksomhedens daglige indtjening</b> (alt, hvad virksomheden tjener i dag, også bonusvarer). Beløbet vises som <b>"Skyldig løn"</b>, og du kan ikke bruge penge, så kontoen kommer under det. Lønnen udbetales automatisk ved midnat (eller når du bruger "Gem & skip natten").</div></li>
-      <li><span>📦</span><div><b>Lager & indkøb:</b> Under <b>📦 Lager</b> er der to faner: <b>📦 Supplies</b> og <b>🏗️ Lageropgraderinger</b>. Hver virksomhed har <b>3 faste varer</b>, som driften kræver, plus <b>6 bonusvarer</b> (valgfrie), der sælges automatisk med virksomhedens salg og giver et fast bonusbeløb pr. solgt enhed. Vælg antal i det lille felt og tryk den store <b>Bestil</b>-knap – pengene trækkes straks, og lastbilen leverer efter ${DATA3D.STOCK_DELIVERY_MINUTES} spilminutter ved <b>LAGER</b>-området. Der er <b>ingen auto-genbestilling</b> – du bestiller selv. Grøn = god, gul = lavt lager, rød = næsten tom, grå = udsolgt. Ved lave faste varer vises en advarsel øverst til højre i 10 sekunder. Lageropgraderinger giver +25 % kapacitet pr. niveau (4 niveauer).</div></li>
+      <li><span>📦</span><div><b>Lager & indkøb:</b> Under <b>📦 Lager</b> er der to faner: <b>📦 Supplies</b> og <b>🏗️ Lageropgraderinger</b>. Hver virksomhed har <b>3 faste varer</b>, som driften kræver, plus <b>6 bonusvarer</b> (valgfrie), der sælges automatisk med virksomhedens salg og giver et fast bonusbeløb pr. solgt enhed. Vælg antal i det lille felt og tryk den store <b>Bestil</b>-knap – pengene trækkes straks, og lastbilen leverer efter ${DATA3D.STOCK_DELIVERY_MINUTES} spilminutter ved <b>LAGER</b>-området. Der er <b>ingen auto-genbestilling</b> som standard – du bestiller selv, medmindre du ansætter en <b>Indkøber</b> (se nedenfor). Grøn = god, gul = lavt lager, rød = næsten tom, grå = udsolgt. Ved lave faste varer vises en advarsel øverst til højre i 10 sekunder. Lageropgraderinger giver +25 % kapacitet pr. niveau (4 niveauer).</div></li>
+      <li><span>📦</span><div><b>Indkøber (supplier) – til hele imperiet:</b> Under <b>👥 Personale</b> kan du ansætte en indkøber for <b>$2.000</b>. Han køber automatisk de <b>3 faste varer</b> ind i alle dine virksomheder, når lageret er ved at løbe tør (bonusvarer køber han ikke – dem bestiller du selv). I stedet for timeløn tager han <b>30 % af hvert salg</b> – lemonadesalg, bilvask, manuelt arbejde og den løbende timeindtægt. Gebyret trækkes direkte ved hvert salg, og du kan se dagens gebyr og indkøb under Personale og i Oversigt. Mangler han penge (fx fordi der skal være til skyldig løn), siger han til og prøver igen, så snart der kommer penge ind. Du kan fyre ham igen med ét klik – allerede bestilte varer kommer stadig.</div></li>
       <li><span>🕗</span><div><b>Tid:</b> 1 spilledag = 20 min, 1 spiltime = 50 sek. Forretningerne har åbningstider og svingende efterspørgsel – natten er stille, men faste udgifter løber stadig. Ved midnat afregnes dagens løn.</div></li>
       <li><span>🌙</span><div><b>Valgfri "Gem & skip natten":</b> Når klokken bliver 20:00 og butikkerne lukker (til kl. 07:00), dukker en knap op nederst på skærmen: <b>🌙 Gem spillet & skip natten</b> (genvej <b>N</b>). Den er helt valgfri – du kan også bare lade tiden gå eller gøre noget andet om natten. Trykker du på den, gemmer spillet med det samme og regner natten igennem til næste morgen kl. 08:00 (løn, vareforbrug, faste udgifter og leverancer), så du vågner til en ny dag med åbne butikker.</div></li>
       <li><span>💾</span><div><b>Gemning:</b> Spillet gemmer automatisk. Er du væk, kører byen videre i op til 72 spiltimer.</div></li>
@@ -2065,7 +2247,8 @@ function startFromOverlay(isNew) {
   if (res && (res.gain !== 0 || res.gameMinutes > 30)) {
     const hrs = res.gameMinutes / 60;
     $('modalOverlay').dataset.closable = '1';
-    showModal(`<div class="badge">Velkommen tilbage</div><h2>Byen har kørt videre</h2><p class="story">Du var væk i <b>${fmtDuration(res.realSeconds)}</b>. Byens ur gik <b>${hrs >= 1 ? fmtPlain(hrs, 1) + ' timer' : Math.round(hrs * 60) + ' min'}</b> frem, og dine virksomheder har i den tid givet et nettoresultat på <b class="${res.gain >= 0 ? 'pos' : 'neg'}" style="color:${res.gain >= 0 ? '#8ff0b5' : '#ff9aa8'}">${fmtSigned(res.gain)}</b>.${res.capped ? ' (Der regnes højst 72 spiltimer med, mens du er væk.)' : ''}</p><button class="cta" type="button" data-mact="awayOk">Tag imod byen</button>`);
+    const supAwayTxt = res.supplierSpend > 0.005 ? ` Heraf brugte indkøberen <b>${fmtMoney(res.supplierSpend)}</b> på nye varer, som nu ligger på lageret.` : '';
+    showModal(`<div class="badge">Velkommen tilbage</div><h2>Byen har kørt videre</h2><p class="story">Du var væk i <b>${fmtDuration(res.realSeconds)}</b>. Byens ur gik <b>${hrs >= 1 ? fmtPlain(hrs, 1) + ' timer' : Math.round(hrs * 60) + ' min'}</b> frem, og dine virksomheder har i den tid givet et nettoresultat på <b class="${res.gain >= 0 ? 'pos' : 'neg'}" style="color:${res.gain >= 0 ? '#8ff0b5' : '#ff9aa8'}">${fmtSigned(res.gain)}</b>.${supAwayTxt}${res.capped ? ' (Der regnes højst 72 spiltimer med, mens du er væk.)' : ''}</p><button class="cta" type="button" data-mact="awayOk">Tag imod byen</button>`);
   } else { lockPointer(); }
 }
 function beginNewGame(fromContinueState) {
@@ -2090,7 +2273,7 @@ W3D.hooks = {
     if (!DATA3D.isOpenAt(def, hour)) { const w = DATA3D.nextOpenHours(def, hour); return { text: `Lukket – åbner om ${w} time${w === 1 ? '' : 'r'} (kl. ${fmtHM((hour + w) % 24, 0)})`, enabled: false }; }
     if (id === 'lemonade') return lemonadeSellPrompt(); // fysisk bod: sælg et færdigt glas (E)
     const missing = missingCritical(id);
-    if (missing.length) return { text: `Udsolgt af ${missing[0].name} – bestil mere (P → 📦 Lager)`, enabled: false };
+    if (missing.length) return { text: supplierActive() ? `Udsolgt af ${missing[0].name} – indkøberen er på vej med mere` : `Udsolgt af ${missing[0].name} – bestil mere (P → 📦 Lager)`, enabled: false };
     const val = manualValueFor(id);
     return { text: `${def.manualName} · +${fmtMoney(val)}`, enabled: true };
   },
@@ -2136,14 +2319,17 @@ W3D.hooks = {
   carwashComplete: (info) => {
     const S = GAME.state; if (!info || !info.ok) return;
     const payout = info.payout, cogs = info.cogs, bonusAmt = info.bonusAmt || 0;
-    S.bank += payout - cogs; S.totalEarned += payout;
+    const fee = supplierFeeFor(payout); // indkøberens 30 % af bilvask-salget
+    S.bank += payout - fee - cogs; S.totalEarned += payout;
+    addSupplierFee(fee);
     S.stats.cogsTotal = (S.stats.cogsTotal || 0) + cogs;
     S.stats.carwashCars = (S.stats.carwashCars || 0) + 1;
     S.stats.bonusIncome = (S.stats.bonusIncome || 0) + bonusAmt;
     addTodayRevenue('carwash', payout);
     const hl = GAME.hourLedger.carwash || (GAME.hourLedger.carwash = { rev: 0, exp: 0, net: 0, openHours: 0, cogs: 0, wages: 0, purchases: 0 });
-    hl.rev += payout; hl.cogs = (hl.cogs || 0) + cogs; hl.exp += cogs; hl.net += payout - cogs;
-    floatText('+' + fmtMoney(payout), 'blue', 0);
+    hl.rev += payout; hl.cogs = (hl.cogs || 0) + cogs; hl.exp += cogs + fee; hl.supplier = (hl.supplier || 0) + fee; hl.net += payout - fee - cogs;
+    floatText('+' + fmtMoney(payout - fee), 'blue', 0);
+    if (fee > 0) floatText('📦 Indkøber −30 %: −' + fmtMoney(fee), 'red', 0);
     const bonusTxt = bonusAmt > 0.005 ? `⭐ Bonusvarer +${fmtMoney(bonusAmt)} · bil nr. ${S.stats.carwashCars}` : `Bilvask betalt · bil nr. ${S.stats.carwashCars}`;
     floatText(bonusTxt, 'green', 0);
     sfx.cash();
@@ -2184,6 +2370,7 @@ function update(dt, t, clockDt) {
     checkStaffUnlock(); // medarbejdersystemet låses op, når du har fået $1.000
   }
   if (!GAME.modalOpen) updateLemonadeStaffAI(clockDt); // Salgs- og Produktionsmedarbejderen arbejder fysisk bag boden
+  if (!GAME.modalOpen) updateSupplier(clockDt); // Indkøberen (supplier) holder lageret fyldt i alle dine virksomheder
   updateLemonadeSpecial(); // specialminut hvert 10. minut (banner, toast, lyd)
   W3D.ctx = currentCtx();
   // player controls only when no overlay
