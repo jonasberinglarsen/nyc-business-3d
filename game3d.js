@@ -22,7 +22,7 @@ function freshState() {
     stock[b.id] = DATA3D.stockDefaults(b); todayRevenue[b.id] = 0;
   }
   return {
-    bank: DATA3D.START_BANK, totalMinutes: DATA3D.START_MINUTES, owned, staff, roster, stock, todayRevenue, kit: kitDef(),
+    bank: DATA3D.START_BANK, totalMinutes: DATA3D.START_MINUTES, owned, staff, roster, stock, todayRevenue, kit: kitDef(), special: null,
     unlocked: false, won: false, muted: false, playTime: 0, manualClicks: 0, totalEarned: 0, lemonadeSales: 0,
     stats: { invPurchases: 0, cogsTotal: 0, ordersPlaced: 0, wagesPaid: 0, bonusIncome: 0 },
     milestones: {}, lastSeen: Date.now(), px: SPAWN.x, pz: SPAWN.z, yaw: SPAWN.yaw, pitch: SPAWN.pitch
@@ -32,7 +32,7 @@ const GAME = {
   state: freshState(), started: false, phoneOpen: false, modalOpen: false, startedOnce: false,
   app: 'biz', selected: null, savedAtBoot: false, awayInfo: null, forcePlay: false, lastHour: null, hourLedger: null, rainAllowed: true,
   empSeq: 1, orderSeq: 1, staffBiz: null, stockBiz: null, stockTab: 'supplies', stockStatus: {}, lastStockAlertAt: 0, simQuiet: false, stockVisAt: 0,
-  specialKey: null, specialActive: undefined, specialBannerAt: 0
+  specialKey: null, specialPreviewKey: null, specialActive: undefined, specialBannerAt: 0
 };
 let keys = {}, vel = { x: 0, z: 0 }, onGround = true, vy = 0, locked = false, currentInteract = null, currentTalk = null, currentKit = null, textTimer = 0;
 let lastStep = 0, workCd = {}, lastHornSnd = 0, ambientT = 0, startCamT = 0;
@@ -860,41 +860,95 @@ function kitRightClick() {
 
 /* ------------------------------ specialminut ---------------------------- */
 // Hvert 10. minut (rigtig tid) kommer der et specialminut på 1 minut, hvor én kombination af to bonusvarer giver 2× pris pr. glas.
-const SPECIAL_CYCLE_MIN = 10;      // specialminut hvert 10. minut (efter uret: kl. :00, :10, :20 …)
-const SPECIAL_LEN_MS = 60000;      // … og selve specialminuttet varer 1 minut
+// Det starter aldrig om natten eller tæt på lukketid (hele specialminuttet + en buffer skal ligge inden for lemonadebodens åbningstid) –
+// ellers udskydes det til næste tidspunkt, hvor boden har åbent. Kombinationen afsløres 30 sekunder før.
+const SPECIAL_CYCLE_MS = 10 * 60000;   // specialminut hvert 10. minut (rigtig tid)
+const SPECIAL_LEN_MS = 60000;          // … og selve specialminuttet varer 1 minut
+const SPECIAL_PREVIEW_MS = 30000;      // kombinationen afsløres 30 sek. før
+const SPECIAL_FIRST_DELAY_MS = 90000;  // første specialminut 1½ minut efter, man starter (eller begynder et nyt spil)
+const SPECIAL_CLOSE_MARGIN = 10;       // spilminutter: specialminuttet skal slutte mindst så mange minutter før lukketid
 const SPECIAL_PAIRS = [['i3', 'i4'], ['i3', 'i5'], ['i3', 'i6'], ['i3', 'i7'], ['i3', 'i8'], ['i4', 'i5'], ['i4', 'i6'], ['i4', 'i7'], ['i4', 'i8'], ['i5', 'i6'], ['i5', 'i7'], ['i5', 'i8'], ['i6', 'i7'], ['i6', 'i8'], ['i7', 'i8']];
 const SPECIAL_ICON = { i3: '🌿', i4: '🍓', i5: '🍋', i6: '🍯', i7: '🫚', i8: '🍊' };
 const SPECIAL_NAME = { i3: 'Mynte', i4: 'Jordbær', i5: 'Lime', i6: 'Honning', i7: 'Ingefær', i8: 'Appelsin' };
 function fmtCount(ms) { const s = Math.max(0, Math.ceil((ms || 0) / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
-// Specialminuttets tilstand ud fra uret (kan kaldes med en bestemt tid – bruges også i test)
+function specialPairNames(a, b) { return `${SPECIAL_ICON[a] || ''} ${SPECIAL_NAME[a] || ''} + ${SPECIAL_ICON[b] || ''} ${SPECIAL_NAME[b] || ''}`; }
+function specialNames(sp) { return specialPairNames(sp.a, sp.b); }
+// Hvor mange spilminutter varer et specialminut? (60 rigtige sek. × 1,2 spilminut/sek. = 72 spilminutter)
+function specialGameMinutes() { return 60 * (60 / DATA3D.SECONDS_PER_GAME_HOUR); }
+function specialPairForK(k) { const len = SPECIAL_PAIRS.length; return SPECIAL_PAIRS[((k % len) + len) % len]; }
+// Må et specialminut starte på dette spil-tidspunkt? Hele specialminuttet + buffer skal ligge i åbningstiden (ikke nat / tæt på lukketid)
+function specialAllowedAt(totalMinutes) {
+  const def = DATA3D.byId.lemonade; const span = Math.round(specialGameMinutes() + SPECIAL_CLOSE_MARGIN);
+  const m = ((totalMinutes % 1440) + 1440) % 1440;
+  for (let k = 0; k <= span; k++) { const mm = ((Math.floor(m + k) % 1440) + 1440) % 1440; if (!DATA3D.isOpenAt(def, Math.floor(mm / 60) % 24)) return false; }
+  return true;
+}
+// Spilminutter fra spil-tidspunktet g, til det næste tilladte starttidspunkt (0 hvis det er tilladt nu)
+function nextAllowedGameDelta(g) {
+  const def = DATA3D.byId.lemonade; const r = DATA3D.openRange(def); const span = specialGameMinutes() + SPECIAL_CLOSE_MARGIN;
+  const m = ((g % 1440) + 1440) % 1440; const wStart = r.s * 60, wEnd = r.e * 60 - span; // tilladt startvindue i spilminutter efter midnat
+  if (m >= wStart && m < wEnd) return 0;
+  if (m < wStart) return wStart - m;
+  return 1440 - m + wStart;
+}
+// ---- planlægning (S.special = { nextAt: tidspunkt i rigtig tid, k: nr. på specialminuttet) ----
+function specialEnsureSchedule(now) {
+  const S = GAME.state; if (now == null) now = Date.now();
+  if (!S.special || typeof S.special !== 'object' || !(S.special.nextAt > 0)) { S.special = { nextAt: now + SPECIAL_FIRST_DELAY_MS, k: Math.floor(now / SPECIAL_CYCLE_MS) }; return true; }
+  if (!(S.special.k >= 0)) S.special.k = 0; return false;
+}
+// Ur-visning af specialminuttet (ren læsning – selve planlægningen opdateres i updateLemonadeSpecial)
 function lemonSpecialState(now) {
   if (now == null) now = Date.now();
-  const m = Math.floor(now / 60000); const mod = ((m % SPECIAL_CYCLE_MIN) + SPECIAL_CYCLE_MIN) % SPECIAL_CYCLE_MIN;
-  const k = Math.floor(m / SPECIAL_CYCLE_MIN); const len = SPECIAL_PAIRS.length;
-  if (mod === 0) { const p = SPECIAL_PAIRS[((k % len) + len) % len]; return { active: true, a: p[0], b: p[1], key: 'k' + k, msLeft: SPECIAL_LEN_MS - (now % 60000), nextInMs: 0 }; }
-  const nextM = (k + 1) * SPECIAL_CYCLE_MIN; const pn = SPECIAL_PAIRS[(((nextM / SPECIAL_CYCLE_MIN) % len) + len) % len];
-  return { active: false, a: null, b: null, key: 'w' + k, msLeft: 0, nextInMs: nextM * 60000 - now, nextA: pn[0], nextB: pn[1] };
+  const S = (typeof GAME !== 'undefined' && GAME.state) ? GAME.state : null; const sc = S && S.special;
+  if (!sc || !(sc.nextAt > 0)) return { active: false, preview: false, a: null, b: null, key: 'none', msLeft: 0, nextStartMs: 0, nextKey: null, nextA: null, nextB: null };
+  const startAt = sc.nextAt, endAt = startAt + SPECIAL_LEN_MS;
+  if (now >= startAt && now < endAt) { const p = specialPairForK(sc.k); return { active: true, preview: false, a: p[0], b: p[1], key: 'k' + sc.k, msLeft: endAt - now, nextStartMs: 0, nextKey: null, nextA: null, nextB: null }; }
+  let ns = startAt, k = sc.k;
+  if (now >= endAt) { ns = startAt + SPECIAL_CYCLE_MS; k = sc.k + 1; } // (bliver straks rettet af updateLemonadeSpecial)
+  const p = specialPairForK(k); const inMs = Math.max(0, ns - now);
+  return { active: false, preview: inMs <= SPECIAL_PREVIEW_MS, a: null, b: null, key: 'w' + k, msLeft: 0, nextStartMs: inMs, nextKey: 'k' + k, nextA: p[0], nextB: p[1] };
 }
 function glassHasSpecial(bonuses, sp) { return !!(sp && sp.active && bonuses && bonuses.indexOf(sp.a) >= 0 && bonuses.indexOf(sp.b) >= 0); }
-function specialNames(sp) { return `${SPECIAL_ICON[sp.a] || ''} ${SPECIAL_NAME[sp.a] || ''} + ${SPECIAL_ICON[sp.b] || ''} ${SPECIAL_NAME[sp.b] || ''}`; }
 // Stort banner ved starten af specialminuttet – det bliver mindre og bliver i toppen af skærmen, indtil minuttet er slut
 function showSpecialBanner(sp) {
   const b = $('specialBanner'); if (!b) return;
   $('sbIcoA').textContent = SPECIAL_ICON[sp.a] || '⭐'; $('sbIcoB').textContent = SPECIAL_ICON[sp.b] || '⭐';
+  $('sbTitle').textContent = '⚡ SPECIALMINUT · 2× PRIS';
   $('sbText').innerHTML = `<b>${htmlEsc(SPECIAL_NAME[sp.a] || '')} + ${htmlEsc(SPECIAL_NAME[sp.b] || '')}</b> · <em id="sbTime">${fmtCount(sp.msLeft)}</em> tilbage`;
-  b.classList.remove('hidden', 'mini'); GAME.specialKey = sp.key; GAME.specialBannerAt = performance.now();
+  b.classList.remove('hidden', 'mini', 'preview'); GAME.specialKey = sp.key; GAME.specialBannerAt = performance.now();
   b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; // genstart pop-ind-animationen
+}
+// 30 sek. før: lille banner i toppen afslører kombinationen
+function showPreviewBanner(sp) {
+  const b = $('specialBanner'); if (!b) return;
+  $('sbIcoA').textContent = SPECIAL_ICON[sp.nextA] || '⭐'; $('sbIcoB').textContent = SPECIAL_ICON[sp.nextB] || '⭐';
+  $('sbTitle').textContent = `⚡ OM ${fmtCount(sp.nextStartMs)} · SPECIALMINUT`;
+  $('sbText').innerHTML = `<b>${htmlEsc(SPECIAL_NAME[sp.nextA] || '')} + ${htmlEsc(SPECIAL_NAME[sp.nextB] || '')}</b> · gør dig klar!`;
+  b.classList.remove('hidden', 'mini'); b.classList.add('preview'); GAME.specialPreviewKey = sp.nextKey; GAME.specialKey = null;
 }
 function updateSpecialBanner(sp) {
   const b = $('specialBanner'); if (!b || b.classList.contains('hidden')) return;
-  if (!b.classList.contains('mini') && performance.now() - (GAME.specialBannerAt || 0) > 4000) b.classList.add('mini'); // bliver lille efter 4 sek. og bliver i toppen
+  if (!b.classList.contains('mini') && !b.classList.contains('preview') && performance.now() - (GAME.specialBannerAt || 0) > 4000) b.classList.add('mini'); // bliver lille efter 4 sek. og bliver i toppen
   const t = $('sbTime'); if (t) t.textContent = fmtCount(sp.msLeft);
 }
-function hideSpecialBanner() { const b = $('specialBanner'); if (b) { b.classList.add('hidden'); b.classList.remove('mini'); } GAME.specialKey = null; }
-// Kaldes hvert frame: styrer banner, toast og lyd ved start/slut af specialminuttet
+function hideSpecialBanner() { const b = $('specialBanner'); if (b) { b.classList.add('hidden'); b.classList.remove('mini', 'preview'); } GAME.specialKey = null; GAME.specialPreviewKey = null; }
+// Kaldes hvert frame: holder styr på planen (hvert 10. minut, aldrig nat / tæt på lukketid) og styrer banner (preview/stort/lille), toast og lyd
 function updateLemonadeSpecial() {
   const S = GAME.state; if (!S.owned || !S.owned.lemonade) return;
-  const sp = lemonSpecialState(); const first = GAME.specialActive === undefined;
+  const now = Date.now(); specialEnsureSchedule(now);
+  const sc = S.special; const gmPerMs = (60 / DATA3D.SECONDS_PER_GAME_HOUR) / 1000; // spilminutter pr. ms
+  // 1) er specialminuttet slut? → næste forsøg er 10 minutter efter det forrige
+  let guard = 0; while (now >= sc.nextAt + SPECIAL_LEN_MS && guard++ < 400) { sc.nextAt += SPECIAL_CYCLE_MS; sc.k += 1; }
+  // 2) må det starte på det planlagte tidspunkt? Ellers udskyd til næste tidspunkt, hvor boden har åbent (og ikke er tæt på lukketid)
+  const inWin = now >= sc.nextAt && now < sc.nextAt + SPECIAL_LEN_MS;
+  const gAt = inWin ? S.totalMinutes : S.totalMinutes + (sc.nextAt - now) * gmPerMs;
+  if (!specialAllowedAt(gAt)) {
+    const d = nextAllowedGameDelta(gAt); const base = Math.max(sc.nextAt, now);
+    sc.nextAt = base + Math.ceil(d / gmPerMs);
+  }
+  // 3) banner, toast og lyd
+  const sp = lemonSpecialState(now); const first = GAME.specialActive === undefined;
   if (sp.active && GAME.specialActive !== true) {
     GAME.specialActive = true;
     if (!first) {
@@ -903,10 +957,24 @@ function updateLemonadeSpecial() {
     }
   } else if (!sp.active && GAME.specialActive === true) {
     GAME.specialActive = false;
-    toast(`<div class="toast-ico">⏱️</div><div><b>Specialminuttet er slut</b><span>Normal pris igen – næste specialminut er om ${fmtCount(sp.nextInMs)}.</span></div>`, 'teal');
+    const nxt = sp.nextKey && sp.nextStartMs > 0 ? ` Næste specialminut er om ${fmtCount(sp.nextStartMs)}.` : '';
+    toast(`<div class="toast-ico">⏱️</div><div><b>Specialminuttet er slut</b><span>Normal pris igen.${nxt}</span></div>`, 'teal');
   } else if (!sp.active) { GAME.specialActive = false; }
-  if (sp.active) { if (GAME.specialKey !== sp.key) showSpecialBanner(sp); updateSpecialBanner(sp); }
-  else if (GAME.specialKey) hideSpecialBanner();
+  if (sp.active) {
+    if (GAME.specialKey !== sp.key) showSpecialBanner(sp);
+    GAME.specialPreviewKey = null;
+    updateSpecialBanner(sp);
+  } else if (sp.preview) {
+    if (GAME.specialPreviewKey !== sp.nextKey) {
+      showPreviewBanner(sp);
+      if (!first) {
+        sfx.ding();
+        toast(`<div class="toast-ico">⚡</div><div><b>Om 30 sekunder: SPECIALMINUT med ${specialPairNames(sp.nextA, sp.nextB)}</b><span>Kombinationen er afsløret nu – skaf bonusvarerne og gør glassene klar. Så giver den 2× pris pr. glas i 60 sekunder.</span></div>`, 'teal', 7000);
+      }
+    } else {
+      const tb = $('sbTitle'); if (tb) tb.textContent = `⚡ OM ${fmtCount(sp.nextStartMs)} · SPECIALMINUT`;
+    }
+  } else if (GAME.specialKey || GAME.specialPreviewKey) { hideSpecialBanner(); }
 }
 
 /* ------------------------------ lemonade kit (fysisk bod) ------------ */
@@ -1214,7 +1282,9 @@ function kitSpecialNote(glass) { const sp = lemonSpecialState(); if (!glass || !
 function lemonSpecialPhoneText() {
   const sp = lemonSpecialState();
   if (sp.active) return `⚡ <b>SPECIALMINUT lige nu:</b> ${specialNames(sp)} giver <b>2× pris</b> pr. glas – ${fmtCount(sp.msLeft)} tilbage! Blend dem med 1 citron + 1 vand og sælg glassene med E.`;
-  return `⚡ Næste specialminut om <b>${fmtCount(sp.nextInMs)}</b> (varer 1 minut): så giver én kombination af to bonusvarer <b>2× pris</b> pr. glas – blend dem med 1 citron + 1 vand.`;
+  if (sp.preview) return `⚡ <b>Om ${fmtCount(sp.nextStartMs)}:</b> SPECIALMINUT med ${specialPairNames(sp.nextA, sp.nextB)} – gør dig klar! Så giver de <b>2× pris</b> pr. glas i 60 sekunder.`;
+  if (sp.nextKey && sp.nextStartMs > 0) return `⚡ Næste specialminut om <b>${fmtCount(sp.nextStartMs)}</b> (varer 1 minut): så giver én kombination af to bonusvarer <b>2× pris</b> pr. glas. Kombinationen afsløres 30 sek. før – og specialminutter starter ikke om natten eller tæt på lukketid.`;
+  return '⚡ Specialminutter starter ikke om natten eller tæt på lukketid – kig igen senere.';
 }
 // Sælg et færdigt glas (lavet fysisk i blenderen og hældt op på bakken) til kunden ved disken
 function sellCraftedLemonade() {
@@ -1435,6 +1505,8 @@ function loadSaved() {
       // hvilke kasser på hylden der var åbnet med højre klik
       if (p.kit.openShelf && typeof p.kit.openShelf === 'object') for (const id in p.kit.openShelf) if (validIds.has(id) && p.kit.openShelf[id]) k.openShelf[id] = true;
     }
+    // ---- specialminut: næste planlagte tidspunkt og nr. (tidspunkt i rigtig tid) ----
+    if (p.special && typeof p.special === 'object' && num(p.special.nextAt, 0) > 0) S.special = { nextAt: num(p.special.nextAt, 0), k: Math.max(0, Math.floor(num(p.special.k, 0))) };
     if (p.stats && typeof p.stats === 'object') {
       S.stats.invPurchases = num(p.stats.invPurchases, 0); S.stats.cogsTotal = num(p.stats.cogsTotal, 0);
       S.stats.ordersPlaced = num(p.stats.ordersPlaced, 0); S.stats.wagesPaid = num(p.stats.wagesPaid, 0); S.stats.bonusIncome = num(p.stats.bonusIncome, 0);
@@ -1604,7 +1676,8 @@ function stockItemRowHTML(bizId, def, st, it, required) {
   const badge2 = (bizId === 'carwash' && it.name === 'Polermiddel') ? `<em class="bonus-badge soft">+20 %</em>`
     : ((bizId === 'lemonade' && it.crateUnits) ? `<em class="bonus-badge soft">📦 ${it.crateUnits} pr. kasse</em>` : '');
   const spRow = bizId === 'lemonade' ? lemonSpecialState() : null;
-  const badge3 = (spRow && spRow.active && (it.id === spRow.a || it.id === spRow.b)) ? '<em class="bonus-badge special">⚡ SPECIAL 2×</em>' : '';
+  const spA = spRow ? (spRow.active ? spRow.a : (spRow.preview ? spRow.nextA : null)) : null; const spB = spRow ? (spRow.active ? spRow.b : (spRow.preview ? spRow.nextB : null)) : null;
+  const badge3 = (spA && (it.id === spA || it.id === spB)) ? '<em class="bonus-badge special">⚡ SPECIAL 2×</em>' : '';
   return `<div class="sup-row st-${status} ${required ? '' : 'bonus'}">
     <div class="sup-head"><span class="stock-dot"></span><b>${htmlEsc(it.name)}</b>${badge}${badge2}${badge3}<span class="sup-status">${label}</span></div>
     <div class="sr-bar"><i style="width:${fillPct}%"></i></div>
@@ -1714,7 +1787,9 @@ function updateHUD() {
     if (S.owned && S.owned.lemonade) {
       const sp = lemonSpecialState();
       if (sp.active) { hsp.textContent = `⚡ 2× pris nu · ${fmtCount(sp.msLeft)}`; hsp.className = 'hud-bonus special-pill active'; }
-      else { hsp.textContent = `⚡ Specialminut om ${fmtCount(sp.nextInMs)}`; hsp.className = 'hud-bonus special-pill'; }
+      else if (sp.preview) { hsp.textContent = `⚡ Om ${fmtCount(sp.nextStartMs)}: ${specialPairNames(sp.nextA, sp.nextB)} · 2× pris`; hsp.className = 'hud-bonus special-pill preview'; }
+      else if (sp.nextKey && sp.nextStartMs > 0) { hsp.textContent = `⚡ Specialminut om ${fmtCount(sp.nextStartMs)}`; hsp.className = 'hud-bonus special-pill'; }
+      else { hsp.textContent = '⚡ Specialminut …'; hsp.className = 'hud-bonus special-pill'; }
       hsp.style.display = '';
     } else hsp.style.display = 'none';
   }
@@ -1866,7 +1941,7 @@ function showHelpModal() {
     <ul class="how">
       <li><span>🎮</span><div><b>Bevæg dig:</b> <b>WASD</b> for at gå, <b>Skift</b> for at løbe, <b>Mellemrum</b> for at hoppe, og brug <b>musen</b> til at kigge rundt. Klik i spillet for at låse musen igen, hvis du har trykket Esc.</div></li>
       <li><span>🚪</span><div><b>Interager med E:</b> Åbn og luk døre, køb virksomheder ved døren, betjen kassen/computeren/maskinen ved den gyldne ring, og tal med medarbejdere og kunder.</div></li>
-      <li><span>🍋</span><div><b>Lemonadeboden – lav din egen lemonade:</b> Hylden bag boden er dit <b>lager</b> (10 citroner, 6 vand og 8 glas pr. kasse; bonusvarer 8 pr. kasse). <b>Venstre museklik</b> bruges til alt fysisk: tag en kasse fra hylden → sæt den ned (på disken eller fortovet) → åbn den → tag en citron, en vandflaske eller et glas. <b>Højre klik</b> på en kasse på hylden åbner den direkte på hylden – så kan du tage varer ud med venstre klik uden at flytte kassen (højre klik igen lukker den). Sæt glasset på <b>bakken</b> ved blenderen (4 pladser fra start), læg <b>1 citron + 1 vand</b> (og gerne bonusvarer) i blenderen → <b>Blend</b> → <b>4 portioner</b> lemonade → <b>Hæld op i glas</b> (ét glas pr. klik). Bonusvarer i kanden gælder alle 4 glas. I telefonen under <b>📦 Lager → 🏗️ Lageropgraderinger</b> kan du købe flere glaspladser ($50 pr. stk., op til 8) og en <b>ekstra blender</b> til $500, som spawner på disken ved siden af den første. <b>⚡ Specialminut:</b> Hvert 10. minut (rigtig tid) kommer et specialminut på 1 minut, hvor én kombination af to bonusvarer giver <b>2× pris</b> pr. glas – kombinationen vises stort på skærmen og bliver liggende i toppen, indtil minuttet er slut. Når et glas er fyldt, sælger du det med <b>E</b>, når en kunde står ved disken. Leveringsfyren bærer nye kasser fra lastbilen direkte op på hylden.<br>I dine andre virksomheder kan du stadig arbejde selv ved den gyldne ring med <b>E</b>.<br><b>Salgsbonus:</b> Hvert lemonade, du selv sælger, øger din indkomst med <b>+2 %</b> – for altid! Bonussen lægges sammen (10 salg = +20 %, 50 salg = +100 %) og gælder både salg, automatisk omsætning og manuelt arbejde i alle virksomheder.</div></li>
+      <li><span>🍋</span><div><b>Lemonadeboden – lav din egen lemonade:</b> Hylden bag boden er dit <b>lager</b> (10 citroner, 6 vand og 8 glas pr. kasse; bonusvarer 8 pr. kasse). <b>Venstre museklik</b> bruges til alt fysisk: tag en kasse fra hylden → sæt den ned (på disken eller fortovet) → åbn den → tag en citron, en vandflaske eller et glas. <b>Højre klik</b> på en kasse på hylden åbner den direkte på hylden – så kan du tage varer ud med venstre klik uden at flytte kassen (højre klik igen lukker den). Sæt glasset på <b>bakken</b> ved blenderen (4 pladser fra start), læg <b>1 citron + 1 vand</b> (og gerne bonusvarer) i blenderen → <b>Blend</b> → <b>4 portioner</b> lemonade → <b>Hæld op i glas</b> (ét glas pr. klik). Bonusvarer i kanden gælder alle 4 glas. I telefonen under <b>📦 Lager → 🏗️ Lageropgraderinger</b> kan du købe flere glaspladser ($50 pr. stk., op til 8) og en <b>ekstra blender</b> til $500, som spawner på disken ved siden af den første. <b>⚡ Specialminut:</b> Hvert 10. minut (rigtig tid) kommer et specialminut på 1 minut, hvor én kombination af to bonusvarer giver <b>2× pris</b> pr. glas. Kombinationen afsløres allerede <b>30 sekunder før</b> med et lille banner i toppen og en toast – og når minuttet starter, vises den stort på skærmen og bliver så mindre og bliver i toppen, indtil minuttet er slut. Specialminutter starter <b>ikke om natten eller tæt på lukketid</b> – de udskydes til næste gang, boden har åbent. Når et glas er fyldt, sælger du det med <b>E</b>, når en kunde står ved disken. Leveringsfyren bærer nye kasser fra lastbilen direkte op på hylden.<br>I dine andre virksomheder kan du stadig arbejde selv ved den gyldne ring med <b>E</b>.<br><b>Salgsbonus:</b> Hvert lemonade, du selv sælger, øger din indkomst med <b>+2 %</b> – for altid! Bonussen lægges sammen (10 salg = +20 %, 50 salg = +100 %) og gælder både salg, automatisk omsætning og manuelt arbejde i alle virksomheder.</div></li>
       <li><span>📱</span><div><b>Telefonen (P):</b> Køb nye virksomheder, administrer medarbejdere og lager, se milepæle og overblik.</div></li>
       <li><span>🚗</span><div><b>Bilvask (drive-in):</b> Biler kører selv ind gennem <b>porten</b> i facaden, vaskes i hallen og kører ud bagom. <b>Hver bil giver $120</b> – du skal ikke trykke på nogen knap. Der bruges 1 Bilshampoo, 2 Vand og 1 Glasrens pr. bil (alle $10/enhed). <b>Bonusvarer</b> (valgfrie, f.eks. Polermiddel +$24) sælges også pr. bil og giver deres bonus med det samme, så længe der er nok på lager. Flere bilvaskere gør bilen færdig hurtigere, og mere personale giver flere biler i timen.</div></li>
       <li><span>👥</span><div><b>Medarbejdere (låses op, når du har fået $1.000):</b> Hver virksomhed har en fast række <b>nummererede pladser</b> efter virksomhedens egne roller: nr. 1 koster <b>$500</b>, nr. 2 $1.000, nr. 3 $1.500 osv. Der er kun to knapper: <b>Ansæt</b> og <b>Fyr</b> (gratis – pladsen kan genansættes til samme pris). Alle arbejder hele åbningstiden. <b>Løn:</b> Ingen timeløn – hver ansat får <b>2 % af virksomhedens daglige indtjening</b> (alt, hvad virksomheden tjener i dag, også bonusvarer). Beløbet vises som <b>"Skyldig løn"</b>, og du kan ikke bruge penge, så kontoen kommer under det. Lønnen udbetales automatisk ved midnat (eller når du bruger "Gem & skip natten").</div></li>
