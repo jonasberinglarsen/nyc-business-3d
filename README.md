@@ -116,20 +116,15 @@ Hver virksomhed har en **fast, nummereret række pladser**:
 - Der er kun to knapper pr. plads: **Ansæt** (fast pris) og **Fyr** (gratis – pladsen kan genansættes til samme pris).
 - **Fastarbejde:** Ingen opgaver, vagter eller forfremmelser – alle ansatte arbejder hele åbningstiden.
 
-### 📦 Indkøber (supplier) – $2.000 · 15 % af overskuddet
+### 📦 Indkøber (supplier) – $2.000 · betaler selv varerne · ingen gebyr
 
 Under **👥 Personale** (øverst, over virksomhedens egne pladser) kan du ansætte én fælles **Indkøber (supplier)** for **$2.000**:
 
-- **Køber varer for dig:** Han holder automatisk øje med lageret i **alle dine virksomheder** og bestiller de **3 faste varer**, når lageret er ved at løbe tør (samme 45 spilminutters leveringstid som når du bestiller selv – i lemonadeboden bærer leveringsfyren kasserne op på hylden). **Bonusvarer køber han ikke** – dem bestiller du stadig selv i 📦 Lager → Supplies.
-- **Tager 15 % af overskuddet – kun når der er overskud:** I stedet for timeløn trækker han **15 % af fortjenesten**, og hvis en virksomhed går i nul eller underskud, tager han **$0**. Derfor kan han aldrig gøre en sund forretning underskudsagtig, og din **+$/time** falder højst med 15 % af overskuddet (fx +$150/time → +$127,50/time).
-  - **Timeindtægt (Pizzeria, Bank, Supermarked m.fl.):** overskud = omsætning − vareforbrug − faste udgifter − estimeret medarbejderløn (2 % pr. ansat).
-  - **Bilvaskens biler:** overskud = bilens betaling − vareforbrug (sæbe, vand, glasrens, bonusvarer).
-  - **Værkstedets reparationer:** overskud = reparationsbeløbet (ingen vareforbrug) → 15 % af $150 = $22,50.
-  - **Manuelt arbejde (E) og lemonadesalg:** overskud = salg minus vareforbrug (for lemonade: 1/4 af omgangens citron/vand/bonusvarer + glasset).
-  - Gebyret gælder også offline-beregningen og “Gem & skip nat” og vises i floaters (“📦 Indkøber −15 %: −$…”), i timeafregningen, i telefonens Personale-side (“Gebyr i dag” og “Indkøb i dag”) og i Oversigt.
-- **Ingen nag om lageret:** Har du en indkøber, holder han lageret, så de gule/røde “bestil mere”-advarsler og HUD-pillen skifter til “📦 Indkøber holder lageret · 15 %”. Mangler han penge (fx fordi der skal være til skyldig løn), siger han til med en toast og prøver igen, så snart der kommer penge ind.
+- **Køber varer for dig – for sine egne penge:** Han holder automatisk øje med lageret i **alle dine virksomheder** og bestiller de **3 faste varer**, når lageret er ved at løbe tør (samme 45 spilminutters leveringstid som når du bestiller selv – i lemonadeboden bærer leveringsfyren kasserne op på hylden). **Bonusvarer køber han ikke** – dem bestiller du stadig selv i 📦 Lager → Supplies.
+- **Ingen indkøbsgebyr og ingen timeløn:** Han betaler selv de varer, han bestiller – din konto, din lønreserve og din **+$/time** bliver slet ikke rørt. Du betaler kun de **$2.000** at ansætte ham, og han tager ikke noget af salget, reparationerne eller timeindtægten (hverken live, offline eller når du skipper natten). I telefonen under Personale kan du se, hvor meget han har købt ind for i dag (“Indkøb i dag” – betalt af indkøberen selv).
+- **Ingen nag om lageret:** Har du en indkøber, holder han lageret, så de gule/røde “bestil mere”-advarsler og HUD-pillen skifter til “📦 Indkøber holder lageret”.
 - **Lemonadeboden:** Fordi salget går hurtigt, fylder han op til lagerkapaciteten (dog højst 21 kasser på hylden, så der er plads til bonusvarer) og bestiller allerede, når der er 80 % tilbage – så Produktions- og Salgsmedarbejderen kan blive ved med at arbejde.
-- **Fyr:** Knappen **Fyr** er gratis; han tager derefter ikke længere 15 % af overskuddet, og du bestiller selv igen. Bestillinger, der allerede er på vej, bliver leveret alligevel. Du kan ansætte ham igen for $2.000.
+- **Fyr:** Knappen **Fyr** er gratis; han køber derefter ikke længere varer for dig, og du bestiller selv igen. Bestillinger, der allerede er på vej, bliver leveret alligevel. Du kan ansætte ham igen for $2.000.
 
 ### 💼 Løn: 2 % af dagens indtjening
 
@@ -195,7 +190,7 @@ Hver virksomhed har præcis **9 varer**:
 
 - **Modellen:** En blå **to-søjlet lift** med en klassisk bil med **åben motorhjelm** og synligt motorrum, rødt værktøjsskab, dækstakke, olietønder og plakater – bygget af de samme simple kasser/cylindre som resten af spillet. Bilens farve og nummer skifter for hver bil.
 - **Sådan bruger du den:** Gå hen til den **orange ring** foran motoren og tryk **E**. Der står en tilfældig bil på liften med en reparationsopgave på **3 forskellige ting** – der er 8 forskellige serviceopgaver og 15 forskellige delopgaver (olie, luftfilter, tændrør, batteri, generator, lygter, bremseklodser, dæk, støddæmper, køler, varmeapparat, rem, udstødning, kobling og viskerblade).
-- Hvert **E**-tryk klarer én opgave (med lyd, grøn bekræftelse og gnister ved motoren). Når alle 3 opgaver er klaret, sænkes liften, bilen er repareret, og du får **$150** (× din salgsbonus). Har du en indkøber, tager han 15 % af overskuddet – også af reparationerne (ingen vareforbrug, så $22,50 af $150).
+- Hvert **E**-tryk klarer én opgave (med lyd, grøn bekræftelse og gnister ved motoren). Når alle 3 opgaver er klaret, sænkes liften, bilen er repareret, og du får **$150** (× din salgsbonus). Har du en indkøber, tager han ikke noget af reparationerne – han betaler selv varerne.
 - **Ansatte:** En **Mekaniker** (plads 5 i Bilvask, $2.500) klarer selv opgaverne automatisk – ca. én opgave hver 1,6 sek. – mens han står ved liften med sit værktøj. Du kan stadig hjælpe med E ved siden af. Reparationerne tæller med i bilvaskens daglige indtjening (og dermed i løn og indkøbergebyr), og når du er væk / skipper natten, regnes de med i offline-indtjeningen.
 - **Åbningstid:** Værkstedet følger Bilvaskens åbningstid. Kommer der en bil lige før lukketid, står den på liften til næste morgen.
 
@@ -206,9 +201,9 @@ Hver virksomhed har præcis **9 varer**:
 Fire store faner: **🏢 Virksomheder**, **👥 Personale**, **📦 Lager**, **📊 Oversigt**.
 
 - **🏢 Virksomheder:** Enkel liste – køb med ét klik, se åbningstider, status og forventet netto pr. time.
-- **👥 Personale:** Øverst står **Indkøber (supplier)** (ansæt/fyr til $2.000 · 15 % af overskuddet, kun når der er overskud · dagens gebyr og indkøb). Vælg derefter virksomhed (chips), se dagens indtjening og skyldig løn, og brug **Ansæt** / **Fyr** på de nummererede pladser.
+- **👥 Personale:** Øverst står **Indkøber (supplier)** (ansæt/fyr til $2.000 · betaler selv varerne · ingen gebyr · dagens indkøb). Vælg derefter virksomhed (chips), se dagens indtjening og skyldig løn, og brug **Ansæt** / **Fyr** på de nummererede pladser.
 - **📦 Lager:** Vælg virksomhed, skift mellem **📦 Supplies** og **🏗️ Lageropgraderinger**. Hver vare har ét stort **Bestil**-felt med antal.
-- **📊 Oversigt:** Dit imperium, dagens indtjening, skyldig løn, netto pr. time, ansatte, indkøber (hvis ansat, inkl. dagens 15 %-gebyr), vejr og lemonade-bonus. Milepæle og "Styr spillet" ligger bag "Vis mere".
+- **📊 Oversigt:** Dit imperium, dagens indtjening, skyldig løn, netto pr. time, ansatte, indkøber (hvis ansat – gratis, betaler selv varerne), vejr og lemonade-bonus. Milepæle og "Styr spillet" ligger bag "Vis mere".
 
 ---
 
