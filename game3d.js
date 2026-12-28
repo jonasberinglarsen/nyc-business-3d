@@ -853,32 +853,48 @@ function kitClick() {
 const KIT_NAMES = { i0: 'en citron', i1: 'en vandflaske', i2: 'et glas', i3: 'mynte', i4: 'jordbær', i5: 'lime', i6: 'honning', i7: 'ingefær', i8: 'appelsin' };
 const KIT_PICK = { i0: 'citroner', i1: 'vand', i2: 'glas', i3: 'mynte', i4: 'jordbær', i5: 'lime', i6: 'honning', i7: 'ingefær', i8: 'appelsin' };
 const KIT_BLEND_MS = 2000;
-const KIT_TRAY_SLOTS = 8;          // glasbakken: 2 rækker × 4 pladser
+const KIT_TRAY_SLOTS = 8;          // glasbakken: 2 rækker × 4 fysiske pladser i alt
+const KIT_TRAY_START = 4;          // pladser låst op fra start (resten kan købes)
+const KIT_TRAY_COST = 50;          // pris pr. ekstra glasplads
+const KIT_BLENDER_MAX = 2;         // 1 blender fra start – nr. 2 kan købes
+const KIT_BLENDER_COST = 500;      // pris for en ekstra blender
 const KIT_PORTIONS = 5;            // én omgang i blenderen giver 5 glas lemonade
 const STAFF_UNLOCK_MONEY = DATA3D.EMPLOYEE_UNLOCK_MONEY || 1000;   // medarbejdersystemet låses op, når du har fået $1.000
 function kitEmptyTray() { return [null, null, null, null, null, null, null, null]; } // 8 pladser (KIT_TRAY_SLOTS) – bogstavelig, da freshState kaldes før konstanterne
-function kitDef() { return { seq: 1, crates: [], blender: { state: 'idle', items: {}, portions: 0 }, tray: kitEmptyTray(), pour: null, held: null }; }
+function kitBlenderDef() { return { state: 'idle', items: {}, portions: 0, pour: null }; }
+function kitDef() { return { seq: 1, crates: [], tray: kitEmptyTray(), traySlots: 4, blenders: [kitBlenderDef()], held: null }; } // 4 pladser fra start (KIT_TRAY_START) – bogstavelig, da freshState kaldes før konstanterne
 function kitState() {
   const S = GAME.state; if (!S.kit || typeof S.kit !== 'object') S.kit = kitDef();
   const k = S.kit; if (!Array.isArray(k.crates)) k.crates = [];
-  if (!k.blender || typeof k.blender !== 'object') k.blender = { state: 'idle', items: {}, portions: 0 };
-  if (!k.blender.items || typeof k.blender.items !== 'object') k.blender.items = {};
-  if (k.blender.state !== 'blending' && k.blender.state !== 'ready') k.blender.state = 'idle';
-  k.blender.portions = Math.max(0, Math.min(KIT_PORTIONS, Math.round(Number(k.blender.portions) || 0)));
-  if (k.blender.state !== 'idle' && k.blender.portions < 1) k.blender.portions = KIT_PORTIONS; // gamle gemninger uden portions
+  // migration fra det gamle enkelt-blender-format ({ blender, pour })
+  if (!Array.isArray(k.blenders)) {
+    const old = (k.blender && typeof k.blender === 'object') ? k.blender : null; const b0 = kitBlenderDef();
+    if (old) { b0.state = old.state === 'ready' || old.state === 'blending' ? 'ready' : 'idle'; b0.items = (old.items && typeof old.items === 'object') ? old.items : {}; b0.portions = old.portions || 0; b0.pour = k.pour || null; }
+    k.blenders = [b0]; delete k.blender; delete k.pour;
+  }
+  if (k.blenders.length < 1) k.blenders.push(kitBlenderDef()); if (k.blenders.length > KIT_BLENDER_MAX) k.blenders.length = KIT_BLENDER_MAX;
+  for (const b of k.blenders) {
+    if (!b || typeof b !== 'object') continue;
+    if (!b.items || typeof b.items !== 'object') b.items = {};
+    if (b.state !== 'blending' && b.state !== 'ready') b.state = 'idle';
+    b.portions = Math.max(0, Math.min(KIT_PORTIONS, Math.round(Number(b.portions) || 0)));
+    if (b.state !== 'idle' && b.portions < 1) b.portions = KIT_PORTIONS; // gamle gemninger uden portions
+    if (b.pour === undefined) b.pour = null;
+  }
+  k.traySlots = Math.max(KIT_TRAY_START, Math.min(KIT_TRAY_SLOTS, Math.round(Number(k.traySlots) || KIT_TRAY_START)));
   if (!Array.isArray(k.tray)) k.tray = kitEmptyTray(); while (k.tray.length < KIT_TRAY_SLOTS) k.tray.push(null); if (k.tray.length > KIT_TRAY_SLOTS) k.tray.length = KIT_TRAY_SLOTS;
-  if (!(k.seq >= 1)) k.seq = 1; if (k.held === undefined) k.held = null; if (k.pour === undefined) k.pour = null;
+  if (!(k.seq >= 1)) k.seq = 1; if (k.held === undefined) k.held = null;
   return k;
 }
 function lemonItem(itemId) { return DATA3D.byId.lemonade.items.find((it) => it.id === itemId); }
 function kitHeldCount(itemId) { const h = kitState().held; return (h && h.kind === 'item' && h.itemId === itemId) ? 1 : 0; }
 // Hvor mange enheder af en vare står der fysisk på hylden lige nu?
-// (lager total − løse kasser − blender − hånd − glas på bakken)
+// (lager total − løse kasser − blendere − hånd − glas på bakken)
 function kitShelfUnits(itemId) {
   const st = stockOf('lemonade'); const kit = kitState();
   let out = Math.max(0, st.items[itemId] || 0);
   for (const c of kit.crates) if (c.itemId === itemId) out -= c.units;
-  out -= (kit.blender.items[itemId] || 0);
+  for (const b of kit.blenders) out -= (b.items[itemId] || 0);
   out -= kitHeldCount(itemId);
   if (itemId === 'i2') for (const g of kit.tray) if (g) out -= 1;
   return Math.max(0, out);
@@ -891,17 +907,21 @@ function kitShelfCrates() {
   }
   return out;
 }
-function kitBlenderBonuses(kit) { const out = []; for (const it of DATA3D.byId.lemonade.items) if (it.bonus > 0 && (kit.blender.items[it.id] || 0) > 0) out.push(it.id); return out; }
+function kitBlenderBonuses(b) { const out = []; for (const it of DATA3D.byId.lemonade.items) if (it.bonus > 0 && (b.items[it.id] || 0) > 0) out.push(it.id); return out; }
+function kitHasEmptyGlass(kit) { return kit.tray.some((g, i) => i < kit.traySlots && g && !g.full); }
+function kitFirstEmptyGlass(kit) { return kit.tray.findIndex((g, i) => i < kit.traySlots && g && !g.full); }
+function kitFirstFreeSlot(kit) { return kit.tray.findIndex((g, i) => i < kit.traySlots && !g); }
 function kitView() {
   const kit = kitState(); const held = kit.held; const heldCrate = held && held.kind === 'crate' ? held.id : null;
   return {
     shelf: kitShelfCrates(),
     crates: kit.crates.map((c) => ({ id: c.id, itemId: c.itemId, units: c.units, x: c.x, y: c.y, z: c.z, rotY: c.rotY, open: !!c.open, placed: !!c.placed, carried: c.id === heldCrate })),
-    held, tray: kit.tray.map((g) => g ? { full: !!g.full, bonuses: g.bonuses || [] } : null),
-    blender: { state: kit.blender.state, items: kit.blender.items, portions: kit.blender.portions || 0 }, pour: kit.pour
+    held, tray: kit.tray.map((g) => g ? { full: !!g.full, bonuses: g.bonuses || [] } : null), traySlots: kit.traySlots,
+    blenders: kit.blenders.map((b) => ({ state: b.state, items: b.items, portions: b.portions || 0, pour: b.pour }))
   };
 }
 function kitChanged(saveNow) { HUD.dirty = true; if (typeof W3D !== 'undefined' && W3D.refreshKit) W3D.refreshKit(); if (saveNow) save(); }
+function kitBlLabel(bi) { return (bi | 0) === 0 ? 'blenderen' : 'blender ' + ((bi | 0) + 1); }
 function kitPrompt(t) {
   const kit = kitState(); const held = kit.held;
   if (!t) return null;
@@ -929,30 +949,33 @@ function kitPrompt(t) {
     return { text: `Tag ${KIT_NAMES[c.itemId] || 'en vare'} (${left} tilbage)`, enabled: true };
   }
   if (t.t === 'blender') {
-    const b = kit.blender; const it = b.items;
-    if (b.state === 'blending') return { text: 'Blenderen kører …', enabled: false };
+    const bi = t.b | 0; const b = kit.blenders[bi]; if (!b) return null; const it = b.items; const lbl = kitBlLabel(bi); const L = lbl === 'blenderen' ? 'Blenderen' : 'Blender 2';
+    if (b.state === 'blending') return { text: `${L} kører …`, enabled: false };
     if (b.state === 'ready') {
       const left = b.portions || 0;
       if (held) return { text: 'Læg det, du holder, ned først', enabled: false };
-      if (kit.pour) return { text: 'Hælder lemonade op …', enabled: false };
-      if (kit.tray.some((g) => g && !g.full)) return { text: `Hæld lemonade op i glas (${left} portion${left === 1 ? '' : 'er'} tilbage)`, enabled: true };
+      if (b.pour) return { text: 'Hælder lemonade op …', enabled: false };
+      if (kitHasEmptyGlass(kit)) return { text: `Hæld lemonade op i glas fra ${lbl} (${left} portion${left === 1 ? '' : 'er'} tilbage)`, enabled: true };
       return { text: `Sæt et tomt glas på bakken først (${left} portion${left === 1 ? '' : 'er'} tilbage)`, enabled: false };
     }
     if (held && held.kind === 'item') {
       const id = held.itemId; const nm = KIT_NAMES[id] || 'varen';
       if (id === 'i2') return { text: 'Glas skal sættes på bakken (til højre)', enabled: false };
-      if ((it[id] || 0) >= 1) return { text: `Der er allerede ${nm} i blenderen`, enabled: false };
-      return { text: `Læg ${nm} i blenderen`, enabled: true };
+      if ((it[id] || 0) >= 1) return { text: `Der er allerede ${nm} i ${lbl}`, enabled: false };
+      return { text: `Læg ${nm} i ${lbl}`, enabled: true };
     }
     if (held) return { text: 'Læg kassen ned først', enabled: false };
-    if ((it.i0 || 0) >= 1 && (it.i1 || 0) >= 1) return { text: 'Blend lemonade', enabled: true };
-    if ((it.i0 || 0) >= 1) return { text: 'Mangler vand – læg en vandflaske i blenderen', enabled: false };
-    if ((it.i1 || 0) >= 1) return { text: 'Mangler citron – læg en citron i blenderen', enabled: false };
-    return { text: 'Blenderen er tom – læg 1 citron + 1 vand i', enabled: false };
+    if ((it.i0 || 0) >= 1 && (it.i1 || 0) >= 1) return { text: `Blend lemonade i ${lbl}`, enabled: true };
+    if ((it.i0 || 0) >= 1) return { text: `${L} mangler vand – læg en vandflaske i`, enabled: false };
+    if ((it.i1 || 0) >= 1) return { text: `${L} mangler citron – læg en citron i`, enabled: false };
+    return { text: `${L} er tom – læg 1 citron + 1 vand i`, enabled: false };
   }
   if (t.t === 'trayPut') {
-    if (!kit.tray.some((g) => !g)) return { text: `Bakken er fuld (${KIT_TRAY_SLOTS} pladser) – sælg eller hæld op først`, enabled: false };
-    return { text: 'Sæt glasset på bakken', enabled: true };
+    if (kitFirstFreeSlot(kit) < 0) {
+      const extra = kit.traySlots < KIT_TRAY_SLOTS ? ` – køb flere i telefonen (P → 📦 Lager → 🏗️ Lageropgraderinger, ${fmtMoney(KIT_TRAY_COST)} pr. plads)` : '';
+      return { text: `Bakken er fuld (${kit.traySlots} pladser)${extra || ' – sælg eller hæld op først'}`, enabled: false };
+    }
+    return { text: `Sæt glasset på bakken (${kit.tray.filter((g, i) => i < kit.traySlots && g).length + 1} / ${kit.traySlots})`, enabled: true };
   }
   if (t.t === 'trayGlass') {
     const g = kit.tray[t.idx]; if (!g) return null;
@@ -992,19 +1015,19 @@ function kitAct(t) {
     kitChanged(true); return;
   }
   if (t.t === 'blender') {
-    const b = kit.blender; const it = b.items;
+    const bi = t.b | 0; const b = kit.blenders[bi]; if (!b) return; const it = b.items;
     if (b.state === 'ready') {
       if (held) { sfx.deny(); return; }
-      if (!kit.pour) {
-        const idx = kit.tray.findIndex((g) => g && !g.full); if (idx < 0) { sfx.deny(); return; }
-        kit.pour = { idx }; sfx.pour(1.1); kitChanged(false); save();
+      if (!b.pour) {
+        const idx = kitFirstEmptyGlass(kit); if (idx < 0) { sfx.deny(); return; }
+        b.pour = { idx }; sfx.pour(1.1); kitChanged(false); save();
       } else sfx.deny();
       return;
     }
     if (b.state === 'blending') { sfx.deny(); return; }
     if (held && held.kind === 'item') {
       const id = held.itemId; if (id === 'i2' || (it[id] || 0) >= 1) { sfx.deny(); return; }
-      it[id] = 1; kit.held = null; sfx.pop(); if (typeof W3D !== 'undefined' && W3D.kitLidPop) W3D.kitLidPop(); kitChanged(true); return;
+      it[id] = 1; kit.held = null; sfx.pop(); if (typeof W3D !== 'undefined' && W3D.kitLidPop) W3D.kitLidPop(bi); kitChanged(true); return;
     }
     if (held) { sfx.deny(); return; }
     if ((it.i0 || 0) < 1 || (it.i1 || 0) < 1) { sfx.deny(); return; }
@@ -1022,29 +1045,63 @@ function kitAct(t) {
   }
   if (t.t === 'trayPut') {
     if (!held || held.kind !== 'item' || held.itemId !== 'i2') return;
-    const idx = kit.tray.findIndex((g) => !g); if (idx < 0) { sfx.deny(); return; }
+    const idx = kitFirstFreeSlot(kit); if (idx < 0) { sfx.deny(); return; }
     kit.tray[idx] = { full: false, bonuses: [] }; kit.held = null; sfx.clink(); kitChanged(true); return;
   }
   if (t.t === 'trayGlass') {
-    const g = kit.tray[t.idx]; if (!g || g.full || held) { sfx.deny(); return; }
+    const g = kit.tray[t.idx]; if (!g || g.full || held || t.idx >= kit.traySlots) { sfx.deny(); return; }
     kit.tray[t.idx] = null; kit.held = { kind: 'item', itemId: 'i2' }; sfx.clink(); kitChanged(true); return;
   }
 }
-function kitBlendDone() {
-  const kit = kitState(); if (kit.blender.state !== 'blending') return;
-  kit.blender.state = 'ready';
-  sfx.ding(); floatText('🍋 Lemonade klar – hæld op i et glas', 'green', 0);
+function kitBlendDone(bi) {
+  const kit = kitState(); const b = kit.blenders[bi | 0]; if (!b || b.state !== 'blending') return;
+  b.state = 'ready';
+  sfx.ding(); floatText('🍋 Lemonade klar i ' + kitBlLabel(bi) + ' – hæld op i et glas', 'green', 0);
   kitChanged(true);
 }
-function kitPourDone() {
-  const kit = kitState(); if (!kit.pour || kit.blender.state !== 'ready') { kit.pour = null; kitChanged(false); return; }
-  const idx = kit.pour.idx;
-  if (kit.tray[idx] && !kit.tray[idx].full) kit.tray[idx] = { full: true, bonuses: kitBlenderBonuses(kit) };
-  kit.blender.portions = Math.max(0, (kit.blender.portions || 0) - 1);
-  if (kit.blender.portions < 1) { kit.blender.state = 'idle'; kit.blender.items = {}; kit.blender.portions = 0; }
-  kit.pour = null;
-  sfx.clink(); floatText('🥤 Glas fyldt med lemonade' + (kit.blender.state === 'ready' ? ' · ' + kit.blender.portions + ' portioner tilbage' : ''), 'blue', 0);
+function kitPourDone(bi) {
+  const kit = kitState(); const b = kit.blenders[bi | 0]; if (!b || !b.pour || b.state !== 'ready') { if (b) b.pour = null; kitChanged(false); return; }
+  const idx = b.pour.idx;
+  if (kit.tray[idx] && !kit.tray[idx].full) kit.tray[idx] = { full: true, bonuses: kitBlenderBonuses(b) };
+  b.portions = Math.max(0, (b.portions || 0) - 1);
+  if (b.portions < 1) { b.state = 'idle'; b.items = {}; b.portions = 0; }
+  b.pour = null;
+  sfx.clink(); floatText('🥤 Glas fyldt med lemonade' + (b.state === 'ready' ? ' · ' + b.portions + ' portioner tilbage' : ''), 'blue', 0);
   kitChanged(true);
+}
+/* ---- Køb flere glaspladser (+1 for $50) og en ekstra blender ($500) ---- */
+function buyTraySlot() {
+  const S = GAME.state; const kit = kitState(); if (!S.owned.lemonade) return false;
+  if (kit.traySlots >= KIT_TRAY_SLOTS) { sfx.deny(); return false; }
+  if (S.bank + 1e-6 < KIT_TRAY_COST) { sfx.deny(); toast(`<div class="toast-ico">💳</div><div><b>Ikke nok penge</b><span>En ny glasplads koster ${fmtMoney(KIT_TRAY_COST)} – du mangler ${fmtMoney(KIT_TRAY_COST - S.bank)}.</span></div>`, 'red'); return false; }
+  if (spendBlocked(KIT_TRAY_COST, true)) return false;
+  S.bank -= KIT_TRAY_COST; kit.traySlots += 1; sfx.purchase();
+  toast(`<div class="toast-ico">🥤</div><div><b>Ny glasplads købt (${kit.traySlots} / ${KIT_TRAY_SLOTS})</b><span>Betalt: ${fmtMoney(KIT_TRAY_COST)}. Glasbakken har nu plads til ${kit.traySlots} glas.</span></div>`, 'mint');
+  HUD.dirty = true; kitChanged(true); if (GAME.phoneOpen) renderPhone(); return true;
+}
+function buyBlender() {
+  const S = GAME.state; const kit = kitState(); if (!S.owned.lemonade) return false;
+  if (kit.blenders.length >= KIT_BLENDER_MAX) { sfx.deny(); return false; }
+  if (S.bank + 1e-6 < KIT_BLENDER_COST) { sfx.deny(); toast(`<div class="toast-ico">💳</div><div><b>Ikke nok penge</b><span>En ekstra blender koster ${fmtMoney(KIT_BLENDER_COST)} – du mangler ${fmtMoney(KIT_BLENDER_COST - S.bank)}.</span></div>`, 'red'); return false; }
+  if (spendBlocked(KIT_BLENDER_COST, true)) return false;
+  S.bank -= KIT_BLENDER_COST; kit.blenders.push(kitBlenderDef()); sfx.purchase();
+  toast(`<div class="toast-ico">🧃</div><div><b>Ekstra blender købt!</b><span>Betalt: ${fmtMoney(KIT_BLENDER_COST)}. Den står på sidebordet til højre bag boden – nu kan du blende to omgange (fx med hver sin smag) på samme tid.</span></div>`, 'mint');
+  HUD.dirty = true; kitChanged(true); if (GAME.phoneOpen) renderPhone(); return true;
+}
+function lemonadeUpgradesHTML() {
+  const S = GAME.state; const kit = kitState();
+  const canT = kit.traySlots < KIT_TRAY_SLOTS && S.bank + 1e-6 >= KIT_TRAY_COST;
+  const canB = kit.blenders.length < KIT_BLENDER_MAX && S.bank + 1e-6 >= KIT_BLENDER_COST;
+  return `<div class="staff-biz"><div class="staff-biz-head"><span class="sb-ico">🍋</span><div><h4>Lemonadebod · Udstyr</h4><small>Udvid boden, så du kan lave flere glas ad gangen</small></div></div>
+    <div class="upg-next">
+      <span>🥤 <b>Glasbakke:</b> ${kit.traySlots} af ${KIT_TRAY_SLOTS} pladser låst op${kit.traySlots >= KIT_TRAY_SLOTS ? '' : ` · næste plads koster <b>${fmtMoney(KIT_TRAY_COST)}</b>`}</span>
+      ${kit.traySlots >= KIT_TRAY_SLOTS ? '<div class="upg-done">✅ Alle 8 glaspladser er låst op!</div>' : `<button type="button" class="btn btn-buy upg-btn" data-kitbuy="tray" ${canT ? '' : 'disabled'}>🥤 Køb glasplads (+1) · ${fmtMoney(KIT_TRAY_COST)}</button>`}
+    </div>
+    <div class="upg-next">
+      <span>🧃 <b>Blendere:</b> ${kit.blenders.length} af ${KIT_BLENDER_MAX}${kit.blenders.length >= KIT_BLENDER_MAX ? '' : ` · en ekstra blender koster <b>${fmtMoney(KIT_BLENDER_COST)}</b> og stilles på sidebordet til højre bag boden`}</span>
+      ${kit.blenders.length >= KIT_BLENDER_MAX ? '<div class="upg-done">✅ Du har to blendere – blende to omgange på samme tid!</div>' : `<button type="button" class="btn btn-gold upg-btn" data-kitbuy="blender" ${canB ? '' : 'disabled'}>🧃 Køb ekstra blender · ${fmtMoney(KIT_BLENDER_COST)}</button>`}
+    </div>
+  </div>`;
 }
 function lemonadeFrontCustomer() { return (typeof W3D !== 'undefined' && W3D.lemonade) ? W3D.lemonade.customers.find((c) => c.state === 'queue' && c.idx === 0) : null; }
 function lemonadeFullIdx() { const kit = kitState(); for (let i = 0; i < kit.tray.length; i++) if (kit.tray[i] && kit.tray[i].full) return i; return -1; }
@@ -1248,17 +1305,24 @@ function loadSaved() {
         if (!c || !validIds.has(c.itemId)) continue; const units = Math.max(0, num(c.units, 0)); if (units < 0.5) continue;
         k.crates.push({ id: String(c.id || ('k' + (k.seq++))), itemId: c.itemId, units, x: num(c.x, 0), y: num(c.y, 0.12), z: num(c.z, 0), rotY: num(c.rotY, 0), open: !!c.open, placed: !!c.placed });
       }
-      if (p.kit.blender && typeof p.kit.blender === 'object') {
-        for (const id in (p.kit.blender.items || {})) { const n = Math.round(num(p.kit.blender.items[id], 0)); if (validIds.has(id) && n > 0) k.blender.items[id] = Math.min(2, n); }
-        const bst = p.kit.blender.state;
-        k.blender.state = bst === 'ready' || bst === 'blending' ? 'ready' : 'idle'; // gemt midt i et blend → gør klar
-        k.blender.portions = k.blender.state === 'idle' ? 0 : (p.kit.blender.portions == null ? KIT_PORTIONS : Math.max(1, Math.min(KIT_PORTIONS, Math.round(num(p.kit.blender.portions, KIT_PORTIONS)))));
+      // blendere: nyt format er en liste (1–2), gammelt format var én blender (+ pour på toppen)
+      const rawBl = Array.isArray(p.kit.blenders) ? p.kit.blenders : ((p.kit.blender && typeof p.kit.blender === 'object') ? [p.kit.blender] : []);
+      k.blenders = [];
+      const nBl = Math.max(1, Math.min(KIT_BLENDER_MAX, rawBl.length));
+      for (let bi = 0; bi < nBl; bi++) {
+        const rb = rawBl[bi] && typeof rawBl[bi] === 'object' ? rawBl[bi] : {}; const nb = kitBlenderDef();
+        for (const id in (rb.items || {})) { const n = Math.round(num(rb.items[id], 0)); if (validIds.has(id) && n > 0) nb.items[id] = Math.min(2, n); }
+        const bst = rb.state; nb.state = (bst === 'ready' || bst === 'blending') ? 'ready' : 'idle'; // gemt midt i et blend → gør klar
+        nb.portions = nb.state === 'idle' ? 0 : (rb.portions == null ? KIT_PORTIONS : Math.max(1, Math.min(KIT_PORTIONS, Math.round(num(rb.portions, KIT_PORTIONS)))));
+        k.blenders.push(nb); // et afbrudt hæld (rb.pour) gemmes som "klar til at hælde op"
       }
-      if (Array.isArray(p.kit.tray)) for (let i = 0; i < KIT_TRAY_SLOTS; i++) { const g = p.kit.tray[i]; if (!g) continue; k.tray[i] = { full: !!g.full, bonuses: Array.isArray(g.bonuses) ? g.bonuses.filter((b) => validIds.has(b)) : [] }; }
+      if (!k.blenders.length) k.blenders.push(kitBlenderDef());
+      k.traySlots = Math.max(KIT_TRAY_START, Math.min(KIT_TRAY_SLOTS, Math.round(num(p.kit.traySlots, KIT_TRAY_START))));
+      if (Array.isArray(p.kit.tray)) for (let i = 0; i < k.traySlots; i++) { const g = p.kit.tray[i]; if (!g) continue; k.tray[i] = { full: !!g.full, bonuses: Array.isArray(g.bonuses) ? g.bonuses.filter((b) => validIds.has(b)) : [] }; }
       k.seq = Math.max(k.seq, Math.floor(num(p.kit.seq, 1)));
       // en båret kasse/genstand gemmes ikke midt i et greb: en kasse, der aldrig blev sat ned, lægges tilbage på hylden
       const ph = p.kit.held; if (ph && ph.kind === 'crate') k.crates = k.crates.filter((c) => !(c.id === ph.id && !c.placed));
-      k.held = null; k.pour = null; // et afbrudt hæld gemmes som "klar til at hælde op"
+      k.held = null;
     }
     if (p.stats && typeof p.stats === 'object') {
       S.stats.invPurchases = num(p.stats.invPurchases, 0); S.stats.cogsTotal = num(p.stats.cogsTotal, 0);
@@ -1442,7 +1506,7 @@ function stockUpgradesHTML(bizId, def, st) {
   const level = st.level || 0; const cap = stockCapacityOf(bizId); const usedQty = stockTotalQty(bizId);
   const upCost = DATA3D.stockUpgradeCost(def, level); const nextCap = upCost == null ? null : DATA3D.stockCapacity(def, level + 1);
   const canPay = upCost != null && GAME.state.bank + 1e-6 >= upCost;
-  return `<div class="staff-biz"><div class="staff-biz-head"><span class="sb-ico">🏗️</span><div><h4>${def.name} · Lageropgradering</h4><small>Niveau ${level} af ${def.stockUpgradeMax} · Kapacitet ${NF0.format(cap)} enheder (${NF0.format(Math.round(usedQty))} brugt)</small></div></div>
+  return (bizId === 'lemonade' ? lemonadeUpgradesHTML() : '') + `<div class="staff-biz"><div class="staff-biz-head"><span class="sb-ico">🏗️</span><div><h4>${def.name} · Lageropgradering</h4><small>Niveau ${level} af ${def.stockUpgradeMax} · Kapacitet ${NF0.format(cap)} enheder (${NF0.format(Math.round(usedQty))} brugt)</small></div></div>
     <div class="sr-bar big"><i style="width:${Math.min(100, usedQty / cap * 100).toFixed(1)}%"></i></div>
     <p class="tiny-note">Hvert niveau giver <b>+25 % lagerplads</b>, så du kan opbevare flere varer. Prisen stiger for hvert niveau.</p>
     ${upCost == null ? '<div class="upg-done">✅ Maksimalt lager-niveau nået!</div>' : `<div class="upg-next"><span>Næste niveau: <b>${NF0.format(nextCap)} enheder</b></span><button type="button" class="btn btn-gold upg-btn" data-upgrade="${bizId}" ${canPay ? '' : 'disabled'}>🏗️ Opgrader lager (+25 %) · ${fmtMoney(upCost)}</button></div>`}
@@ -1456,7 +1520,7 @@ function phoneStockHTML() {
   if (tab === 'upgrades') return html + stockUpgradesHTML(bizId, def, st);
   const cap = stockCapacityOf(bizId); const usedQty = stockTotalQty(bizId); const free = stockFree(bizId);
   if (def.perCar) html += `<div class="ph-card cw-info"><p style="margin:0">🚗 <b>Bilvask:</b> hver bil giver <b>${fmtMoney(Math.round(def.perCar.revenue * incomeBonus() * 100) / 100)}</b>, når den er vasket. De 3 faste varer bruges pr. bil – og bonusvarer (valgfrie) sælges også pr. bil og giver deres bonus med det samme.</p></div>`;
-  if (bizId === 'lemonade') html += `<div class="ph-card cw-info"><p style="margin:0">🍋 <b>Lemonadebod:</b> <b>hylden bag boden er dit lager</b> – 10 citroner, 6 vand og 8 glas pr. kasse (bonusvarer: 8 pr. kasse). Leveringsfyren sætter nye kasser direkte på hylden. Lav selv lemonaden bag boden med <b>venstre klik</b>: læg 1 citron + 1 vand (+ bonusser) i blenderen, blend → <b>5 portioner</b> lemonade, hæld op i glassene på bakken (8 pladser) og sælg glasset med <b>E</b> til kunden. Bonusvarer i kanden gælder alle 5 glas.</p></div>`;
+  if (bizId === 'lemonade') html += `<div class="ph-card cw-info"><p style="margin:0">🍋 <b>Lemonadebod:</b> <b>hylden bag boden er dit lager</b> – 10 citroner, 6 vand og 8 glas pr. kasse (bonusvarer: 8 pr. kasse). Leveringsfyren sætter nye kasser direkte på hylden. Lav selv lemonaden bag boden med <b>venstre klik</b>: læg 1 citron + 1 vand (+ bonusser) i en blender, blend → <b>5 portioner</b> lemonade, hæld op i glassene på bakken og sælg glasset med <b>E</b> til kunden. Bonusvarer i kanden gælder alle 5 glas. Under <b>🏗️ Lageropgraderinger</b> kan du købe flere glaspladser (${fmtMoney(KIT_TRAY_COST)} pr. stk.) og en ekstra blender (${fmtMoney(KIT_BLENDER_COST)}).</p></div>`;
   html += `<div class="stock-line"><span>Kapacitet <b>${NF0.format(Math.round(usedQty))} / ${NF0.format(cap)}</b></span><span>Ledig plads <b>${NF0.format(Math.max(0, Math.floor(free)))}</b></span></div><div class="sr-bar big"><i style="width:${Math.min(100, usedQty / cap * 100).toFixed(1)}%"></i></div>`;
   html += `<div class="sect-title">Skal have · 3 faste varer</div>`;
   for (const it of def.requiredItems) html += stockItemRowHTML(bizId, def, st, it, true);
@@ -1634,6 +1698,7 @@ function bindEvents() {
       return;
     }
     if (ds.upgrade) { sfx.init(); upgradeStock(ds.upgrade); return; }
+    if (ds.kitbuy) { sfx.init(); if (ds.kitbuy === 'tray') buyTraySlot(); else if (ds.kitbuy === 'blender') buyBlender(); return; }
   });
   $('phoneBody').addEventListener('input', (e) => {
     const el = e.target; if (!el || !el.dataset || !el.dataset.qty) return;
@@ -1677,7 +1742,7 @@ function showHelpModal() {
     <ul class="how">
       <li><span>🎮</span><div><b>Bevæg dig:</b> <b>WASD</b> for at gå, <b>Skift</b> for at løbe, <b>Mellemrum</b> for at hoppe, og brug <b>musen</b> til at kigge rundt. Klik i spillet for at låse musen igen, hvis du har trykket Esc.</div></li>
       <li><span>🚪</span><div><b>Interager med E:</b> Åbn og luk døre, køb virksomheder ved døren, betjen kassen/computeren/maskinen ved den gyldne ring, og tal med medarbejdere og kunder.</div></li>
-      <li><span>🍋</span><div><b>Lemonadeboden – lav din egen lemonade:</b> Hylden bag boden er dit <b>lager</b> (10 citroner, 6 vand og 8 glas pr. kasse; bonusvarer 8 pr. kasse). <b>Venstre museklik</b> bruges til alt fysisk: tag en kasse fra hylden → sæt den ned (på disken eller fortovet) → åbn den → tag en citron, en vandflaske eller et glas. Sæt glasset på <b>bakken</b> ved blenderen (8 pladser), læg <b>1 citron + 1 vand</b> (og gerne bonusvarer) i blenderen → <b>Blend</b> → <b>5 portioner</b> lemonade → <b>Hæld op i glas</b> (ét glas pr. klik). Bonusvarer i kanden gælder alle 5 glas. Når et glas er fyldt, sælger du det med <b>E</b>, når en kunde står ved disken. Leveringsfyren bærer nye kasser fra lastbilen direkte op på hylden.<br>I dine andre virksomheder kan du stadig arbejde selv ved den gyldne ring med <b>E</b>.<br><b>Salgsbonus:</b> Hvert lemonade, du selv sælger, øger din indkomst med <b>+2 %</b> – for altid! Bonussen lægges sammen (10 salg = +20 %, 50 salg = +100 %) og gælder både salg, automatisk omsætning og manuelt arbejde i alle virksomheder.</div></li>
+      <li><span>🍋</span><div><b>Lemonadeboden – lav din egen lemonade:</b> Hylden bag boden er dit <b>lager</b> (10 citroner, 6 vand og 8 glas pr. kasse; bonusvarer 8 pr. kasse). <b>Venstre museklik</b> bruges til alt fysisk: tag en kasse fra hylden → sæt den ned (på disken eller fortovet) → åbn den → tag en citron, en vandflaske eller et glas. Sæt glasset på <b>bakken</b> ved blenderen (4 pladser fra start), læg <b>1 citron + 1 vand</b> (og gerne bonusvarer) i blenderen → <b>Blend</b> → <b>5 portioner</b> lemonade → <b>Hæld op i glas</b> (ét glas pr. klik). Bonusvarer i kanden gælder alle 5 glas. I telefonen under <b>📦 Lager → 🏗️ Lageropgraderinger</b> kan du købe flere glaspladser ($50 pr. stk., op til 8) og en <b>ekstra blender</b> til $500, som står på sidebordet til højre bag boden. Når et glas er fyldt, sælger du det med <b>E</b>, når en kunde står ved disken. Leveringsfyren bærer nye kasser fra lastbilen direkte op på hylden.<br>I dine andre virksomheder kan du stadig arbejde selv ved den gyldne ring med <b>E</b>.<br><b>Salgsbonus:</b> Hvert lemonade, du selv sælger, øger din indkomst med <b>+2 %</b> – for altid! Bonussen lægges sammen (10 salg = +20 %, 50 salg = +100 %) og gælder både salg, automatisk omsætning og manuelt arbejde i alle virksomheder.</div></li>
       <li><span>📱</span><div><b>Telefonen (P):</b> Køb nye virksomheder, administrer medarbejdere og lager, se milepæle og overblik.</div></li>
       <li><span>🚗</span><div><b>Bilvask (drive-in):</b> Biler kører selv ind gennem <b>porten</b> i facaden, vaskes i hallen og kører ud bagom. <b>Hver bil giver $120</b> – du skal ikke trykke på nogen knap. Der bruges 1 Bilshampoo, 2 Vand og 1 Glasrens pr. bil (alle $10/enhed). <b>Bonusvarer</b> (valgfrie, f.eks. Polermiddel +$24) sælges også pr. bil og giver deres bonus med det samme, så længe der er nok på lager. Flere bilvaskere gør bilen færdig hurtigere, og mere personale giver flere biler i timen.</div></li>
       <li><span>👥</span><div><b>Medarbejdere (låses op, når du har fået $1.000):</b> Hver virksomhed har en fast række <b>nummererede pladser</b>: nr. 1 er altid <b>Rengøringsmedarbejder til $500</b>, nr. 2 koster $1.000, nr. 3 $1.500 osv. Der er kun to knapper: <b>Ansæt</b> og <b>Fyr</b> (gratis – pladsen kan genansættes til samme pris). Alle arbejder hele åbningstiden. <b>Løn:</b> Ingen timeløn – hver ansat får <b>2 % af virksomhedens daglige indtjening</b> (alt, hvad virksomheden tjener i dag, også bonusvarer). Beløbet vises som <b>"Skyldig løn"</b>, og du kan ikke bruge penge, så kontoen kommer under det. Lønnen udbetales automatisk ved midnat (eller når du bruger "Gem & skip natten"). Bilvask har en ekstra plads: indvendig rengøring.</div></li>
@@ -1757,8 +1822,8 @@ W3D.hooks = {
   kitView: () => kitView(),
   kitPrompt: (t) => kitPrompt(t),
   kitAct: (t) => kitAct(t),
-  kitBlendDone: () => kitBlendDone(),
-  kitPourDone: () => kitPourDone(),
+  kitBlendDone: (bi) => kitBlendDone(bi),
+  kitPourDone: (bi) => kitPourDone(bi),
   lemonadeDeliveryCrate: (orderId, units) => {
     const st = stockOf('lemonade'); const o = st.orders.find((x) => x.id === orderId); if (!o) return 0;
     const n = Math.max(0, Math.min(Math.round(units), o.qty - (o.delivered || 0))); if (!n) return 0;

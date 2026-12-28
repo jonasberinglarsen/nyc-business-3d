@@ -76,13 +76,16 @@ Spillet gemmer automatisk i browserens `localStorage` (nøgle `nyc-biz-3d-v1`) �
 - **Venstre museklik** bruges til alt det fysiske (prompten i midten af skærmen viser hele tiden, hvad et klik gør, med 🖱️):
   1. **Tag en kasse** fra hylden → den ligger i hænderne. **Klik igen** for at sætte den ned på disken (3 faste pladser), på fortovet – eller tilbage på hylden (så lægges indholdet tilbage på lageret).
   2. **Åbn kassen** → **tag en vare** (citron, vandflaske, glas eller bonusvare). Kassen bliver mere og mere tom og forsvinder, når den er tom.
-  3. **Glas på bakken:** Tag et glas fra en glaskasse og sæt det på **glasbakken** ved blenderen (**8 pladser**: 2 rækker × 4). Klik på et tomt glas for at tage det op igen.
+  3. **Glas på bakken:** Tag et glas fra en glaskasse og sæt det på **glasbakken** ved blenderen. Bakken har 8 pladser (2 rækker × 4), men **4 er låst op fra start** – resten kan købes (se nedenfor). Klik på et tomt glas for at tage det op igen.
   4. **Blenderen:** Læg **1 citron + 1 vand** i blenderen – og gerne **bonusvarer** oveni (højst 1 af hver; hver bonusvare giver en farve til lemonaden og lægger sit bonusbeløb til **hvert** af omgangens glas).
   5. **Blend:** Klik på blenderen → kniven kører, kanden ryster i ca. 2 sek., og væsken skifter til lemonade (gul, tonet af bonusvarerne). **Én omgang giver 5 portioner = 5 glas.**
   6. **Hæld op i glas:** Klik på blenderen → kanden vipper og hælder lemonade ned i det næste tomme glas på bakken. Gentag til kanden er tom (5 glas pr. omgang; knappen viser hvor mange portioner, der er tilbage).
   7. **Sælg med E:** Når et glas er fyldt, og en kunde står ved disken, sælger du glasset med **E**: du får den manuelle lemonadepris + bonus fra de bonusvarer, der blev blendet i kanden, og salget tæller som altid med til din **+2 % salgsbonus**. Uden færdige glas kan du ikke sælge.
-- **Råvarer:** Når du blander, trækkes 1 citron + 1 vand (+ bonusser) fra lageret (én gang pr. omgang på 5 glas); når et glas sælges, forsvinder glasset. Alt andet (kasser, varer i hænderne, blenderen og glassene) tæller stadig som dit lager i telefonen.
-- **Gemning:** Kasser, blender-indhold og glas gemmes i din gemning. En kasse/genstand, du holder på, når spillet gemmes, lægges tilbage på lageret næste gang; et blend, der blev afbrudt, er klar til at hælde op.
+- **🛒 Udstyr til boden (Telefonen → 📦 Lager → 🏗️ Lageropgraderinger, når Lemonadebod er valgt):**
+  - 🥤 **Flere glaspladser:** **$50 pr. plads** – fra 4 op til 8 pladser på glasbakken.
+  - 🧃 **Ekstra blender:** **$500** – stilles på et lille sidebord til højre bag boden. Du kan nu blende to omgange på samme tid (fx med hver sin smag) og hælde op fra hver blender; begge blendere har hver deres indhold, portioner og nedtælling.
+- **Råvarer:** Når du blander, trækkes 1 citron + 1 vand (+ bonusser) fra lageret (én gang pr. omgang på 5 glas); når et glas sælges, forsvinder glasset. Alt andet (kasser, varer i hænderne, blenderne og glassene) tæller stadig som dit lager i telefonen.
+- **Gemning:** Kasser, blender-indhold, glas og købte udvidelser (glaspladser/ekstra blender) gemmes i din gemning. En kasse/genstand, du holder på, når spillet gemmes, lægges tilbage på lageret næste gang; et blend, der blev afbrudt, er klar til at hælde op.
 - **Ansatte og automatisk indtjening** (Salgsmedarbejder/Produktionsmedarbejder og passiv drift) kører uændret ved siden af – det fysiske håndværk er din egen måde at tjene de manuelle lemonadepenge på.
 - **🍋 Salgsbonus:** Hvert lemonade, du **selv sælger**, øger **al din indkomst permanent med +2 %** (lægges sammen: 50 salg = +100 % = 2×). Gælder salg, automatisk omsætning, bonusvarer og manuelt arbejde.
 - **Ansatte:** Når en virksomhed har ansatte, producerer den automatisk i åbningstiden (kapacitet efter bemanding). Uden ansatte er der en lille passiv drift (15 %).

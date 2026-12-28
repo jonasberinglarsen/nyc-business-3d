@@ -1502,37 +1502,50 @@ function buildLemonadeStand() {
   const top = 1.0;
   function onTop(o, x, z, ry) { o.position.x = x; o.position.z = z; if (ry) o.rotation.y = ry; g.add(o); return o; }
 
-  // ===== BLENDER (interaktiv): motor + kande med låg, kniv, væske og ingredienser =====
-  const blRoot = new T.Group(); blRoot.position.set(-1.0, top, 10.62); g.add(blRoot);
+  // ===== BLENDERE (interaktive): motor + kande med låg, kniv, væske og ingredienser =====
   const blDark = M('#232833', { roughness: 0.45, metalness: 0.4 }), blMid = M('#3a4150', { roughness: 0.5, metalness: 0.3 });
-  blRoot.add(box(0.26, 0.30, 0.23, blDark, 0, 0.155, 0, true, true));
-  blRoot.add(box(0.28, 0.035, 0.25, blMid, 0, 0.018, 0));
-  blRoot.add(box(0.27, 0.03, 0.24, blMid, 0, 0.31, 0));
-  for (const fx of [-0.07, 0.07]) { const k = cyl(0.024, 0.024, 0.02, M('#111827'), fx, 0.115, 0.118, 12); k.rotation.x = Math.PI / 2; blRoot.add(k); }
-  const blBtn = cyl(0.03, 0.03, 0.022, M('#ffd23f', { roughness: 0.4, emissive: '#ffb300', ei: 0.45 }), 0, 0.225, 0.118, 14); blBtn.rotation.x = Math.PI / 2; blRoot.add(blBtn);
-  blRoot.add(box(0.12, 0.02, 0.004, M('#ffffff', { roughness: 0.5 }), 0, 0.175, 0.118));
-  const jug = new T.Group(); jug.position.set(0, 0.325, 0); blRoot.add(jug);
-  jug.add(cyl(0.108, 0.088, 0.30, GLASS(), 0, 0.15, 0, 18, false));
-  jug.add(cyl(0.112, 0.112, 0.02, M('#e8eef5', { roughness: 0.3, metalness: 0.6 }), 0, 0.005, 0, 18));
-  const jugHandle = new T.Mesh(new T.TorusGeometry(0.075, 0.016, 6, 14), M('#c9d6e6', { roughness: 0.3, metalness: 0.4 })); jugHandle.position.set(0.125, 0.16, 0); jug.add(jugHandle);
-  const blade = new T.Group(); blade.position.y = 0.03; jug.add(blade);
-  blade.add(box(0.16, 0.01, 0.03, steel, 0, 0, 0)); blade.add(box(0.03, 0.01, 0.16, steel, 0, 0, 0));
-  const liquidMat = new T.MeshStandardMaterial({ color: '#ffe14d', roughness: 0.25, metalness: 0.05, transparent: true, opacity: 0.86, depthWrite: false });
-  const liquid = cyl(0.086, 0.074, 1, liquidMat, 0, 0.06, 0, 16, false); liquid.visible = false; jug.add(liquid);
-  const pieces = new T.Group(); jug.add(pieces);
-  const lid = new T.Group(); lid.position.set(0, 0.295, -0.10); jug.add(lid);
-  lid.add(cyl(0.112, 0.106, 0.035, M('#1b1f27', { roughness: 0.4 }), 0, 0.0, 0.10, 18));
-  lid.add(cyl(0.03, 0.03, 0.022, blMid, 0, 0.028, 0.10, 12));
-  const streamMat = new T.MeshStandardMaterial({ color: '#ffe14d', roughness: 0.3, emissive: '#ffcf40', emissiveIntensity: 0.25 });
-  const stream = cyl(0.014, 0.011, 1, streamMat, 0, 0, 0, 8, false); stream.visible = false; g.add(stream);
+  function makeBlenderModel(lx, lz) {
+    const root = new T.Group(); root.position.set(lx, top, lz); g.add(root);
+    root.add(box(0.26, 0.30, 0.23, blDark, 0, 0.155, 0, true, true));
+    root.add(box(0.28, 0.035, 0.25, blMid, 0, 0.018, 0));
+    root.add(box(0.27, 0.03, 0.24, blMid, 0, 0.31, 0));
+    for (const fx of [-0.07, 0.07]) { const k = cyl(0.024, 0.024, 0.02, M('#111827'), fx, 0.115, 0.118, 12); k.rotation.x = Math.PI / 2; root.add(k); }
+    const btn = cyl(0.03, 0.03, 0.022, M('#ffd23f', { roughness: 0.4, emissive: '#ffb300', ei: 0.45 }), 0, 0.225, 0.118, 14); btn.rotation.x = Math.PI / 2; root.add(btn);
+    root.add(box(0.12, 0.02, 0.004, M('#ffffff', { roughness: 0.5 }), 0, 0.175, 0.118));
+    const jug = new T.Group(); jug.position.set(0, 0.325, 0); root.add(jug);
+    jug.add(cyl(0.108, 0.088, 0.30, GLASS(), 0, 0.15, 0, 18, false));
+    jug.add(cyl(0.112, 0.112, 0.02, M('#e8eef5', { roughness: 0.3, metalness: 0.6 }), 0, 0.005, 0, 18));
+    const jugHandle = new T.Mesh(new T.TorusGeometry(0.075, 0.016, 6, 14), M('#c9d6e6', { roughness: 0.3, metalness: 0.4 })); jugHandle.position.set(0.125, 0.16, 0); jug.add(jugHandle);
+    const blade = new T.Group(); blade.position.y = 0.03; jug.add(blade);
+    blade.add(box(0.16, 0.01, 0.03, steel, 0, 0, 0)); blade.add(box(0.03, 0.01, 0.16, steel, 0, 0, 0));
+    const liquidMat = new T.MeshStandardMaterial({ color: '#ffe14d', roughness: 0.25, metalness: 0.05, transparent: true, opacity: 0.86, depthWrite: false });
+    const liquid = cyl(0.086, 0.074, 1, liquidMat, 0, 0.06, 0, 16, false); liquid.visible = false; jug.add(liquid);
+    const pieces = new T.Group(); jug.add(pieces);
+    const lid = new T.Group(); lid.position.set(0, 0.295, -0.10); jug.add(lid);
+    lid.add(cyl(0.112, 0.106, 0.035, M('#1b1f27', { roughness: 0.4 }), 0, 0.0, 0.10, 18));
+    lid.add(cyl(0.03, 0.03, 0.022, blMid, 0, 0.028, 0.10, 12));
+    const streamMat = new T.MeshStandardMaterial({ color: '#ffe14d', roughness: 0.3, emissive: '#ffcf40', emissiveIntensity: 0.25 });
+    const stream = cyl(0.014, 0.011, 1, streamMat, 0, 0, 0, 8, false); stream.visible = false; g.add(stream);
+    return { root, jug, lid, blade, liquid, liquidMat, pieces, stream, streamMat, localX: lx, localZ: lz, x: SX + lx, y: groundY + top, z: lz };
+  }
+  // Blender nr. 1 står på disken til venstre
+  const bl1 = makeBlenderModel(-1.0, 10.62); bl1.wrap = null; bl1.collider = null;
+  // Blender nr. 2 (kan købes for $500) står på et lille sidebord til højre for boden – skjult indtil den er købt
+  const bl2Wrap = new T.Group(); g.add(bl2Wrap);
+  bl2Wrap.add(box(0.66, 0.05, 0.54, wood, 1.94, top - 0.025, 10.72, true, true));
+  for (const lx2 of [-0.29, 0.29]) for (const lz2 of [-0.23, 0.23]) bl2Wrap.add(box(0.05, top - 0.05, 0.05, woodD, 1.94 + lx2, (top - 0.05) / 2, 10.72 + lz2, true, false));
+  bl2Wrap.add(box(0.6, 0.05, 0.03, woodD, 1.94, top - 0.09, 10.72 + 0.23)); bl2Wrap.add(box(0.6, 0.05, 0.03, woodD, 1.94, top - 0.09, 10.72 - 0.23));
+  const bl2 = makeBlenderModel(1.94, 10.72); bl2Wrap.add(bl2.root); bl2.wrap = bl2Wrap;
+  bl2.collider = addCollider(SX + 1.60, SX + 2.28, 10.44, 11.0, { tag: 'stand', off: true });
+  bl2Wrap.visible = false;
 
-  // ===== GLASBAKKE (8 pladser: 2 rækker × 4) ved siden af blenderen =====
+  // ===== GLASBAKKE (8 fysiske pladser: 2 rækker × 4 – de første 4 er låst op fra start, resten kan købes) =====
   const trayGrp = new T.Group(); trayGrp.position.set(-0.42, top, 10.68); g.add(trayGrp);
   trayGrp.add(box(0.74, 0.024, 0.40, wood, 0, 0.012, 0, true, true));
   trayGrp.add(box(0.74, 0.035, 0.02, woodD, 0, 0.03, -0.19)); trayGrp.add(box(0.74, 0.035, 0.02, woodD, 0, 0.03, 0.19));
   for (const tx of [-0.36, 0.36]) trayGrp.add(box(0.02, 0.035, 0.40, woodD, tx, 0.03, 0));
   const traySpots = [];
-  for (const tz of [-0.095, 0.095]) for (let c = 0; c < 4; c++) { const lx = -0.24 + c * 0.16; trayGrp.add(cyl(0.052, 0.052, 0.008, M('#e8d7a8', { roughness: 0.9 }), lx, 0.028, tz, 16, false)); traySpots.push({ x: SX - 0.42 + lx, y: groundY + top + 0.032, z: 10.68 + tz }); }
+  for (const tz of [0.095, -0.095]) for (let c = 0; c < 4; c++) { const lx = -0.24 + c * 0.16; trayGrp.add(cyl(0.052, 0.052, 0.008, M('#e8d7a8', { roughness: 0.9 }), lx, 0.028, tz, 16, false)); traySpots.push({ x: SX - 0.42 + lx, y: groundY + top + 0.032, z: 10.68 + tz }); }
 
   // ===== TRE FASTE KASSEPLADSER PÅ DISKEN (til kasser, der arbejdes ved) =====
   const prepSlots = [0.24, 0.64, 1.04].map((lx) => ({ x: SX + lx, y: groundY + top + 0.012, z: 10.70 }));
@@ -1578,7 +1591,7 @@ function buildLemonadeStand() {
     spawnLeft: { x: SX - 13.5, z: 8.75 }, spawnRight: { x: SX + 14.5, z: 8.75 },
     sellerSpot: { x: SX + 0.78, z: 11.72, rot: 0 }, makerPoints: [{ x: SX - 1.15, z: 11.9, rot: 170 }, { x: SX - 0.72, z: 11.82, rot: 0 }],
     cleanerPoints: [{ x: SX - 2.6, z: 10.7 }, { x: SX - 2.9, z: 9.35 }, { x: SX + 2.05, z: 9.25 }, { x: SX + 2.9, z: 10.5 }],
-    blender: { root: blRoot, jug, lid, blade, liquid, liquidMat, pieces, stream, streamMat, x: SX - 1.0, y: groundY + top, z: 10.62, localX: -1.0, localZ: 10.62 },
+    blenders: [bl1, bl2],
     traySpots: traySpots, prepSlots: prepSlots, shelfSlots: shelfSlots,
     bulbs: bulbs
   };
