@@ -191,8 +191,19 @@ Hver virksomhed har præcis **9 varer**:
 - **Modellen:** En blå **to-søjlet lift** med en klassisk bil med **åben motorhjelm** og synligt motorrum, rødt værktøjsskab, dækstakke, olietønder og plakater – bygget af de samme simple kasser/cylindre som resten af spillet. Bilens farve og nummer skifter for hver bil.
 - **Sådan bruger du den:** Gå hen til den **orange ring** foran motoren og tryk **E**. Der står en tilfældig bil på liften med en reparationsopgave på **3 forskellige ting** – der er 8 forskellige serviceopgaver og 15 forskellige delopgaver (olie, luftfilter, tændrør, batteri, generator, lygter, bremseklodser, dæk, støddæmper, køler, varmeapparat, rem, udstødning, kobling og viskerblade).
 - Hvert **E**-tryk klarer én opgave (med lyd, grøn bekræftelse og gnister ved motoren). Når alle 3 opgaver er klaret, sænkes liften, bilen er repareret, og du får **$150** (× din salgsbonus). Har du en indkøber, tager han ikke noget af reparationerne – han betaler selv varerne.
-- **Ansatte:** En **Mekaniker** (plads 5 i Bilvask, $2.500) klarer selv opgaverne automatisk – ca. én opgave hver 1,6 sek. – mens han står ved liften med sit værktøj. Du kan stadig hjælpe med E ved siden af. Reparationerne tæller med i bilvaskens daglige indtjening (og dermed i løn og indkøbergebyr), og når du er væk / skipper natten, regnes de med i offline-indtjeningen.
+- **Ansatte:** En **Mekaniker** (plads 5 i Bilvask, $2.500) klarer selv opgaverne automatisk – ca. én opgave hver 1,6 sek. – mens han står ved liften med sit værktøj. Du kan stadig hjælpe med E ved siden af. Reparationerne tæller med i bilvaskens daglige indtjening (og dermed i løn), og når du er væk / skipper natten, regnes de med i offline-indtjeningen. Med Premium-opgraderingen giver hvert fiks $300 i stedet for $150.
 - **Åbningstid:** Værkstedet følger Bilvaskens åbningstid. Kommer der en bil lige før lukketid, står den på liften til næste morgen.
+
+### ✨ Premium-opgradering af Bilvask ($20.000)
+
+- **Låses op, når alle 6 medarbejdere i Bilvask er ansat** (1.–2. Bilvasker, Indvendig rengøring, Kasse, Mekaniker og Bilvaskechef). Købes i telefonen under **📦 Lager → 🏗️ Lageropgraderinger → Bilvask** eller **👥 Personale → Bilvask**.
+- **Alt ser mere premium ud:** Vaskehallen får guldstriber langs vægge og loft, pulserende lilla/guld neonbånd i loftet, rød løber ved indgangen og et rødt VIP-tæppe med guldkant i lounge-området, guld-snore (velvet ropes), en lysekrone med krystaller i midten, et lyst **PREMIUM**-skilt over værkstedet og **VIP LOUNGE** på væggen. Udenpå skiftes Bilvaskens skilt til et stort lysende **PREMIUM CAR WASH**-skilt i guld/lilla med marquee-pærer og guldramme, og facaden får guldkanter. Vaskebåsens gantry får også guld og neon.
+- **Alle beløb i Bilvask fordobles (×2):**
+  - Bilvask: **$120 → $240 pr. bil** (før salgsbonus)
+  - Bonusvarer pr. bil: **alle bonusbeløb ×2** (fx Polermiddel +$24 → +$48)
+  - Reparationer på værkstedet: **$150 → $300 pr. fiks** (før salgsbonus)
+  - Det gælder både live-spil, mekanikerens automatiske reparationer, oversigtens “i snit”, offline-beregningen og “Gem & skip nat”. Vareforbrug og faste udgifter er uændrede.
+- Opgraderingen er permanent og gemmes i din gemning. Den vises som **✨ Premium (×2)** på Bilvask-kortet i telefonen, og bonusvarerne i Supplies viser de fordoblede beløb.
 
 ---
 

@@ -514,10 +514,20 @@ W3D.setOwned = function (id, owned) {
   if (b.doorCover) b.doorCover.visible = !owned;
   if (b.doorPoster) b.doorPoster.visible = !owned;
   if (b.signMat) {
-    b.signMat.map = owned ? b.signOwnedTex : b.signMat.userData.texSale || (b.signMat.userData.texSale = b.signMat.map);
+    b.signMat.map = owned ? ((b.premium && b.signPremiumTex) ? b.signPremiumTex : b.signOwnedTex) : (b.signMat.userData.texSale || (b.signMat.userData.texSale = b.signMat.map));
     b.signMat.needsUpdate = true;
   }
   if (!owned) { /* ensure closed */ }
+};
+// Premium-opgradering af Bilvask: guld/neon-interiør, rød løber, lysekrone, VIP-hjørne og PREMIUM-skilt (usynligt som standard)
+W3D.setCarwashPremium = function (on) {
+  const b = W3D.buildings.carwash; if (!b) return;
+  b.premium = !!on;
+  if (b.premiumGroup) b.premiumGroup.visible = !!on;
+  if (b.signMat) {
+    b.signMat.map = b.owned ? ((b.premium && b.signPremiumTex) ? b.signPremiumTex : b.signOwnedTex) : (b.signMat.userData.texSale || b.signMat.map);
+    b.signMat.needsUpdate = true;
+  }
 };
 
 /* ============================== STREET PROPS ========================== */
@@ -1139,6 +1149,13 @@ W3D.updateInteriors = function (dt, t, ctx) {
     }
     // sign glow pulse
     if (b.signGlow) { const n = W3D.env.night; b.signGlow.material.color.setRGB(0.35 + n * 0.65, 0.3 + n * 0.6, 0.24 + n * 0.45); }
+    // Premium Bilvask: pulserende guld/lilla neon og marquee-pærer
+    if (b.premium && b.premiumFx) {
+      const fx = b.premiumFx; const k = 0.5 + 0.5 * Math.sin(t * 2.4);
+      fx.neonA.color.setRGB(0.62 + 0.2 * k, 0.3 + 0.16 * k, 1.0);
+      fx.neonB.color.setRGB(1.0, 0.68 + 0.24 * k, 0.22 + 0.16 * k);
+      const bk = Math.abs(Math.sin(t * 4.5)); fx.bulb.color.setRGB(1.0, 0.82 + 0.18 * bk, 0.48 + 0.35 * bk);
+    }
     if (!near) continue;
     // station ring spin/pulse
     if (b.workRing) {

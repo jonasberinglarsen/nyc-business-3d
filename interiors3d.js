@@ -323,6 +323,79 @@ INT.carwash = function (b) {
   // soap dispenser shelf between bays
   placeProp(b, mkShelf(0.9, 1.5, 0.35, 3, ['#38bdf8', '#e2e8f0', '#f59e0b', '#38bdf8'], { frame: '#94a3b8' }), -2.4, 11.9, 0, 0.9, 0.4);
 
+  // ---- PREMIUM-opgradering (usynlig indtil købt): guld, neon, rød løber, lysekrone, VIP-hjørne og PREMIUM-skilt ----
+  {
+    const pg = new T.Group(); pg.visible = false; b.interior.add(pg); b.premiumGroup = pg;
+    const goldM = M('#e3b341', { metalness: 0.8, roughness: 0.25 });
+    const goldDark = M('#9a7418', { metalness: 0.7, roughness: 0.35 });
+    const neonA = new T.MeshBasicMaterial({ color: '#b26bff', toneMapped: false }); // lilla neon
+    const neonB = new T.MeshBasicMaterial({ color: '#ffcf5c', toneMapped: false }); // guld neon
+    const bulbM = new T.MeshBasicMaterial({ color: '#fff3c4', toneMapped: false });
+    b.premiumFx = { neonA, neonB, bulb: bulbM };
+    // guld-striber langs væggene (loft + fod)
+    pg.add(box(0.07, 0.1, D - 0.3, goldM, -W / 2 + 0.1, 4.84, D / 2, false, false));
+    pg.add(box(0.07, 0.1, D - 0.3, goldM, W / 2 - 0.1, 4.84, D / 2, false, false));
+    pg.add(box(W - 0.2, 0.1, 0.07, goldM, 0, 4.84, D - 0.16, false, false));
+    pg.add(box(W - 0.2, 0.1, 0.07, goldM, 0, 4.84, 0.16, false, false));
+    pg.add(box(0.045, 0.06, D - 0.4, goldDark, -W / 2 + 0.06, 1.16, D / 2, false, false));
+    pg.add(box(0.045, 0.06, D - 0.4, goldDark, W / 2 - 0.06, 1.16, D / 2, false, false));
+    // neonbånd i loftet
+    pg.add(box(0.08, 0.06, 11.4, neonA, -5.55, 4.96, 6.5, false, false));
+    pg.add(box(0.08, 0.06, 11.4, neonA, 5.55, 4.96, 6.5, false, false));
+    pg.add(box(10.6, 0.06, 0.08, neonB, 0, 4.96, 0.5, false, false));
+    pg.add(box(10.6, 0.06, 0.08, neonB, 0, 4.96, 12.7, false, false));
+    // rød løber ved indgangen + VIP-tæppe i lounge-området (med guldkant)
+    const carpetM = M('#8f1d2c', { roughness: 0.92 }), carpetEdge = M('#d9a92a', { roughness: 0.55, metalness: 0.35 });
+    pg.add(box(1.9, 0.012, 1.5, carpetM, -4.9, 0.022, 0.98, false, true));
+    for (const sx of [-1.0, 1.0]) pg.add(box(0.08, 0.014, 1.56, carpetEdge, -4.9 + sx, 0.023, 0.98, false, false));
+    for (const sz of [0.23, 1.73]) pg.add(box(1.92, 0.014, 0.08, carpetEdge, -4.9, 0.023, sz, false, false));
+    pg.add(box(2.7, 0.012, 4.2, carpetM, 4.55, 0.022, 3.15, false, true));
+    for (const sx of [-1.4, 1.4]) pg.add(box(0.09, 0.014, 4.3, carpetEdge, 4.55 + sx, 0.023, 3.15, false, false));
+    for (const sz of [-2.13, 2.13]) pg.add(box(2.74, 0.014, 0.09, carpetEdge, 4.55, 0.023, 3.15 + sz, false, false));
+    // VIP-snore (guldstænger med rød snor) ved loungen
+    for (const pz of [1.5, 2.9]) {
+      pg.add(cyl(0.055, 0.055, 0.96, goldM, 3.35, 0.48, pz, 10));
+      pg.add(cyl(0.15, 0.17, 0.05, goldDark, 3.35, 0.025, pz, 12));
+      const knob = new T.Mesh(new T.SphereGeometry(0.08, 10, 8), goldM); knob.position.set(3.35, 1.0, pz); pg.add(knob);
+    }
+    const rope = cyl(0.028, 0.028, 1.42, M('#b91c1c', { roughness: 0.7 }), 3.35, 0.8, 2.2, 8); rope.rotation.x = Math.PI / 2; pg.add(rope);
+    // lysekrone i midten
+    const chand = new T.Group(); chand.position.set(0, 4.86, 5.35); pg.add(chand);
+    chand.add(cyl(0.025, 0.025, 0.5, goldM, 0, -0.25, 0, 8));
+    const ring = new T.Mesh(new T.TorusGeometry(0.52, 0.045, 8, 24), goldM); ring.rotation.x = Math.PI / 2; ring.position.y = -0.58; chand.add(ring);
+    const ring2 = new T.Mesh(new T.TorusGeometry(0.3, 0.035, 8, 20), goldM); ring2.rotation.x = Math.PI / 2; ring2.position.y = -0.7; chand.add(ring2);
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2; const cx = Math.cos(a) * 0.52, cz = Math.sin(a) * 0.52;
+      const crystal = new T.Mesh(new T.SphereGeometry(0.06, 6, 5), bulbM); crystal.position.set(cx, -0.69, cz); crystal.scale.set(1, 1.5, 1); chand.add(crystal);
+    }
+    const core = new T.Mesh(new T.SphereGeometry(0.11, 8, 6), bulbM); core.position.y = -0.72; chand.add(core);
+    // PREMIUM-skilt indvendigt (over værkstedet) + VIP LOUNGE på højre væg
+    const premTex = textTexture('PREMIUM', { w: 512, h: 96, bg: '#1a0b2e', fg: '#ffd76a', size: 58, icon: '✨', sub: 'LUKSUSVASK · DOBBELT BELØB', subColor: '#ffe9a8', border: '#ffd76a' });
+    pg.add(box(2.7, 0.6, 0.06, M('#12081f', { roughness: 0.5, metalness: 0.3 }), -4.1, 3.82, 12.86, false, false));
+    const premIn = planeMesh(2.56, 0.48, new T.MeshBasicMaterial({ map: premTex, toneMapped: false }), -4.1, 3.82, 12.82); premIn.rotation.y = Math.PI; pg.add(premIn);
+    const vipTex = textTexture('VIP LOUNGE', { w: 512, h: 120, bg: '#1a0b2e', fg: '#ffd76a', size: 54, sub: 'KUN FOR PREMIUM-KUNDER', subColor: '#ffe9a8', border: '#ffd76a' });
+    const vip = planeMesh(1.8, 0.5, new T.MeshBasicMaterial({ map: vipTex, toneMapped: false }), W / 2 - 0.13, 3.0, 3.95); vip.rotation.y = -Math.PI / 2; pg.add(vip);
+    // udendørs: guldramme + marquee-pærer omkring det nye PREMIUM-skilt + guldkanter på facaden
+    const sy = b.signY != null ? b.signY : Math.min(H - 0.62, 4.05); const sw = Math.min(W - 1.4, 8.2);
+    pg.add(box(sw + 0.56, 0.1, 0.16, goldM, 0, sy + 0.57, -0.37, false, false));
+    pg.add(box(sw + 0.56, 0.1, 0.16, goldM, 0, sy - 0.57, -0.37, false, false));
+    pg.add(box(0.1, 1.22, 0.16, goldM, -(sw / 2 + 0.28), sy, -0.37, false, false));
+    pg.add(box(0.1, 1.22, 0.16, goldM, (sw / 2 + 0.28), sy, -0.37, false, false));
+    for (let i = 0; i < 14; i++) {
+      const bx2 = -sw / 2 + 0.15 + i * (sw - 0.3) / 13;
+      const b1 = new T.Mesh(new T.SphereGeometry(0.05, 8, 6), bulbM); b1.position.set(bx2, sy + 0.57, -0.46); pg.add(b1);
+      const b2 = new T.Mesh(new T.SphereGeometry(0.05, 8, 6), bulbM); b2.position.set(bx2, sy - 0.57, -0.46); pg.add(b2);
+    }
+    for (const sx of [-(W / 2 - 0.14), W / 2 - 0.14]) pg.add(box(0.16, H - 0.5, 0.12, goldM, sx, (H - 0.5) / 2 + 0.08, -0.22, false, false));
+    pg.add(box(W + 0.1, 0.12, 0.14, goldM, 0, H - 0.12, -0.22, false, false));
+    // guld på vaskebåsens gantry
+    pg.add(box(3.1, 0.08, 0.24, goldM, -0.65, 3.46, 9.4, false, false));
+    pg.add(box(3.08, 0.05, 0.1, neonB, -0.65, 3.52, 9.28, false, false));
+    // nyt PREMIUM-skilt (tekstur byttes i setOwned/setCarwashPremium)
+    b.signPremiumTex = textTexture('PREMIUM CAR WASH', { w: 1024, h: 128, bg: '#1a0b2e', fg: '#ffd76a', size: 66, icon: '✨', sub: 'VIP · LUKSUSVASK · ALLE BELØB ×2', subColor: '#ffe9a8', border: '#ffd76a' });
+    b.signMat.userData.texSale = b.signMat.userData.texSale || b.signMat.map; // gem "TIL SALG"-teksturen, så den kan genskabes
+  }
+
   // ---- vacuum + storage area (right) ----
   for (let i = 0; i < 2; i++) {
     const vx = 2.7 + i * 1.0, vz = 2.0;
