@@ -941,8 +941,13 @@ function loadSaved() {
     if (p.milestones) for (const m of DATA3D.MILESTONES) if (p.milestones[m.id]) S.milestones[m.id] = true;
     S.px = num(p.px, SPAWN.x); S.pz = num(p.pz, SPAWN.z); S.yaw = num(p.yaw, SPAWN.yaw); S.pitch = num(p.pitch, SPAWN.pitch);
     syncHiredCounts();
-    return { state: S, lastSeen: num(p.lastSeen, Date.now()), started: !!p.started };
-  } catch (e) { return null; }
+    // Enhver gemning, der kan læses, kan fortsættes – også gamle gemninger uden "started"-feltet
+    return { state: S, lastSeen: num(p.lastSeen, Date.now()), started: p.started !== false };
+  } catch (e) {
+    // Kunne gemningen ikke læses, gemmes en sikkerhedskopi, før den evt. overskrives
+    try { const raw = localStorage.getItem(SAVE_KEY); if (raw && !localStorage.getItem(SAVE_KEY + '-backup')) localStorage.setItem(SAVE_KEY + '-backup', raw); } catch (e2) {}
+    return null;
+  }
 }
 function resetGame() {
   GAME.state = freshState(); sfx.muted = false; if (sfx.master) sfx.master.gain.value = 0.55;
@@ -1370,7 +1375,7 @@ function startFromOverlay(isNew) {
   if (isNew) { resetGame(); return; }
   // continue saved game: apply offline gains
   $('startOverlay').classList.remove('open'); $('loading').classList.remove('open');
-  GAME.started = true; GAME.startedOnce = true; resetPerf();
+  GAME.started = true; GAME.startedOnce = true; S.started = true; resetPerf();
   const elapsed = Date.now() - (GAME.lastSeen || Date.now());
   let res = null;
   if (elapsed > 20000) res = simulateOffline(elapsed);
