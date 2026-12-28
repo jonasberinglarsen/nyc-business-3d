@@ -1560,6 +1560,7 @@ function buildLemonadeStand() {
     queueSpots: [{ x: SX - 0.1, z: 9.78 }, { x: SX + 0.25, z: 9.18 }, { x: SX - 0.25, z: 8.6 }],
     spawnLeft: { x: SX - 13.5, z: 8.75 }, spawnRight: { x: SX + 14.5, z: 8.75 },
     sellerSpot: { x: SX + 0.78, z: 11.72, rot: 0 }, makerPoints: [{ x: SX - 1.15, z: 11.9, rot: 170 }, { x: SX - 0.72, z: 11.82, rot: 0 }],
+    cleanerPoints: [{ x: SX - 2.6, z: 10.7 }, { x: SX - 2.9, z: 9.35 }, { x: SX + 2.05, z: 9.25 }, { x: SX + 2.9, z: 10.5 }],
     bulbs: bulbs
   };
 }

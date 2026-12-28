@@ -1,7 +1,7 @@
 /* =========================================================================
    NYC BUSINESS 3D – data3d.js
-   Virksomheder, økonomi, medarbejderroller, lager-/indkøbsvarer,
-   åbningstider og efterspørgsel.
+   Virksomheder, økonomi, medarbejderroller og faste pladser i rækkefølge,
+   supplies (3 faste + 6 bonusvarer pr. virksomhed), åbningstider og efterspørgsel.
    ========================================================================= */
 (function (root) {
   'use strict';
@@ -10,18 +10,20 @@
   const START_MINUTES = 8 * 60;          // Dag 1 kl. 08:00
   const START_BANK = 25;
   const OFFLINE_CAP_HOURS = 72;
-  const EMPLOYEE_UNLOCK_BIZ = 'carwash'; // Medarbejdersystemet låses op ved køb af Bilvask (virksomhed nr. 2)
+  const EMPLOYEE_UNLOCK_BIZ = 'carwash'; // Medarbejdersystemet låses op ved køb af Bilvask
   const MANUAL_DIVISOR = 2.0;            // manuelt arbejde giver 30 spilminutters omsætning pr. aktion
-  const PASSIVE_MANUAL_FACTOR = 0.15;    // lille passiv drift for egne, ubemandede forretninger i åbningstiden
+  const PASSIVE_MANUAL_FACTOR = 0.15;    // lille passiv drift for egne, ubemandede forretninger
   const STOCK_DELIVERY_MINUTES = 45;     // leveringstid i spilminutter
   const STOCK_UPGRADE_MAX = 4;           // maks. lageropgraderinger pr. virksomhed (+25 % kapacitet pr. niveau)
+  const SLOT_BASE_PRICE = 500;           // medarbejder nr. 1 koster 500, nr. 2 koster 1.000, nr. 3 koster 1.500 …
+  const EMPLOYEE_PROFIT_SHARE = 0.02;    // hver ansat får 2 % af virksomhedens daglige indtjening
 
   const dmap = (o) => Array.from({ length: 24 }, (_, h) => o[h] || 0);
 
   // uni: shirt, pants, hat, accent, workStyle (ws), pauseAnimation (valgfri), walkAnimation (valgfri)
   function U(shirt, pants, hat, accent, ws, pause, walk) { return { shirt, pants, hat: hat || null, accent: accent || null, ws: ws || 'stand', pause: pause || null, walk: walk || null }; }
   function R(id, name, need, wage, weight, task, uni, mgr) { return { id, name, need, max: need * 2, wage, weight, task, uni, mgr: !!mgr }; }
-  // I(navn, indkøbspris pr. enhed, forbrug pr. aktiv time ved efterspørgsel 1,0, kritisk?, ekstra: {startQty, autoQty, autoDefault, reorder, red})
+  // I(navn, indkøbspris, forbrug pr. aktiv time (0 for biler), kritisk?, ekstra: {bonus, perCarQty, startQty, reorder, red})
   function I(name, cost, use, critical, extra) { return Object.assign({ name, cost, use, critical: !!critical }, extra || {}); }
 
   const BIZ_RAW = [
@@ -36,20 +38,21 @@
         R('maker', 'Produktionsmedarbejder', 1, 4, 45, 'Laver lemonade, fylder kopper og sørger for citroner, is og sugerør.', U('#fff3d6', '#3b4252', 'cap', '#ffd23f', 'carry'))
       ],
       items: [
-        I('Citroner', 0.40, 1.0, true), I('Sukker', 0.20, 0.5), I('Vand', 0.06, 1.0, true), I('Is', 0.15, 0.8),
-        I('Plastikkopper', 0.05, 2.0, true), I('Sugerør', 0.02, 1.5), I('Servietter', 0.025, 1.0), I('Låg', 0.04, 1.5), I('Rengøringsmidler', 1.0, 0.08)
+        I('Citroner', 0.40, 1.0, true), I('Vand', 0.06, 1.0, true), I('Plastikkopper', 0.05, 2.0, true),
+        I('Mynte', 0.25, 0.8, false, { bonus: 0.6 }), I('Jordbær', 0.50, 0.6, false, { bonus: 1.2 }), I('Lime', 0.35, 0.6, false, { bonus: 0.8 }),
+        I('Honning', 0.40, 0.4, false, { bonus: 0.9 }), I('Ingefær', 0.45, 0.4, false, { bonus: 1.0 }), I('Appelsin', 0.30, 0.5, false, { bonus: 0.7 })
       ],
       upgradeCost: 150
     },
     {
       id: 'carwash', name: 'Bilvask', short: 'Bilvask', icon: '🚗', color: '#38bdf8',
       tag: 'Drive-in vaskehal med port', price: 2500, manualName: 'Vask bil', manualIcon: '🫧',
-      desc: 'En drive-in bilvask med garageport: bilerne kører selv ind, bliver vasket og kører ud igen. Du får $120 pr. bil – og +20 %, hvis der er polermiddel på lager. Købet låser medarbejdersystemet op!',
+      desc: 'En drive-in bilvask med garageport: bilerne kører selv ind, bliver vasket og kører ud igen. Du får $120 pr. bil – plus bonus fra bonusvarer som Polermiddel (+$24 pr. bil). Købet låser medarbejdersystemet op!',
       revenue: 180, expenses: 110, varRate: 0.15,
       noManual: true, fixedCost: 30, stockCapBase: 150, baseCarsPerHour: 4.0,
-      // Per-bil model: hver vasket bil giver $120. Forbrug pr. bil: 1 Bilshampoo, 2 Vand, 1 Glasrens (alle $10/enhed).
-      // Polermiddel er valgfrit: 1 stk. pr. bil → +20 % ($24 ekstra) så længe der er polermiddel på lager.
-      perCar: { revenue: 120, bonus: 0.2, needs: { i0: 1, i1: 2, i2: 1 }, polish: { itemId: 'i3', qty: 1 } },
+      // Per-bil model: hver vasket bil giver $120. Faste varer pr. bil: 1 Bilshampoo, 2 Vand, 1 Glasrens (alle $10).
+      // Bonusvarer (valgfrie) sælges også pr. bil: hver solgt enhed giver et fast bonusbeløb (Polermiddel +$24 = +20 %).
+      perCar: { revenue: 120 },
       demand: dmap({ 7: 0.5, 8: 0.8, 9: 1.0, 10: 1.1, 11: 1.2, 12: 1.2, 13: 1.2, 14: 1.2, 15: 1.2, 16: 1.3, 17: 1.3, 18: 1.1, 19: 0.8, 20: 0.5 }),
       roles: [
         R('washer', 'Bilvasker', 2, 15, 32, 'Vasker og skyller bilerne i vaskehallen, når de kører ind gennem porten.', U('#1f6fa8', '#1e293b', 'cap', '#38bdf8', 'patrol', 'spray')),
@@ -59,10 +62,15 @@
         R('manager', 'Bilvaskechef', 1, 34, 20, 'Står for den daglige drift, bemanding og kvalitet i bilvasken.', U('#0f3b5c', '#111827', 'hardhat', '#ffcf5c', 'manage'), true)
       ],
       items: [
-        I('Bilshampoo', 10, 0, true, { startQty: 20, autoQty: 25, reorder: 8, red: 3 }),
-        I('Vand', 10, 0, true, { startQty: 40, autoQty: 50, reorder: 16, red: 6 }),
-        I('Glasrens', 10, 0, true, { startQty: 20, autoQty: 25, reorder: 8, red: 3 }),
-        I('Polermiddel', 15, 0, false, { startQty: 0, autoDefault: false, autoQty: 25, reorder: 5, red: 2 })
+        I('Bilshampoo', 10, 0, true, { perCarQty: 1, startQty: 20, reorder: 8, red: 3 }),
+        I('Vand', 10, 0, true, { perCarQty: 2, startQty: 40, reorder: 16, red: 6 }),
+        I('Glasrens', 10, 0, true, { perCarQty: 1, startQty: 20, reorder: 8, red: 3 }),
+        I('Polermiddel', 15, 0, false, { perCarQty: 1, bonus: 24 }),
+        I('Bilvoks', 12, 0, false, { perCarQty: 1, bonus: 18 }),
+        I('Dækglans', 8, 0, false, { perCarQty: 1, bonus: 12 }),
+        I('Rudeafvisende', 9, 0, false, { perCarQty: 1, bonus: 14 }),
+        I('Keramisk forsegling', 20, 0, false, { perCarQty: 1, bonus: 30 }),
+        I('Luftfriskner', 5, 0, false, { perCarQty: 1, bonus: 8 })
       ],
       upgradeCost: 500
     },
@@ -80,9 +88,9 @@
         R('manager', 'Pizzeria-chef', 1, 34, 22, 'Leder pizzeriaet, planlægger vagter og holder dampen oppe.', U('#2b2f3a', '#111827', null, '#ffcf5c', 'manage'), true)
       ],
       items: [
-        I('Pizzadej', 1.8, 14, true), I('Tomatsauce', 1.5, 10, true), I('Mozzarella', 3.2, 8, true), I('Pepperoni', 4, 2.5), I('Skinke', 4.5, 2),
-        I('Champignon', 2.5, 2), I('Løg', 1, 2.5), I('Peberfrugt', 3, 1.2), I('Oliven', 4, 0.8), I('Mel', 1.2, 2), I('Madolie', 2.5, 1.2),
-        I('Pizzabakker', 0.6, 10, true), I('Servietter', 0.1, 8), I('Sodavand', 1.2, 8)
+        I('Pizzadej', 1.8, 14, true), I('Tomatsauce', 1.5, 10, true), I('Mozzarella', 3.2, 8, true),
+        I('Trøffelolie', 6, 0.6, false, { bonus: 18 }), I('Prosciutto', 7, 0.8, false, { bonus: 20 }), I('Burrata', 5, 0.5, false, { bonus: 14 }),
+        I('Chili-honning', 3, 0.5, false, { bonus: 9 }), I('San Marzano-tomater', 4, 0.7, false, { bonus: 11 }), I('Hvidløgsolie', 2.5, 0.6, false, { bonus: 7 })
       ],
       upgradeCost: 1800
     },
@@ -100,8 +108,9 @@
         R('manager', 'Butikschef', 1, 32, 17, 'Holder øje med butikkens drift, lager og medarbejdere.', U('#123326', '#111827', null, '#ffcf5c', 'manage'), true)
       ],
       items: [
-        I('Frugt og grøntsager', 18, 5.5, true), I('Mejeriprodukter', 14, 5, true), I('Drikkevarer', 12, 6), I('Snacks', 16, 4), I('Dagligvarer', 15, 6, true),
-        I('Husholdningsprodukter', 20, 3.5), I('Frosne varer', 22, 3), I('Brød og bagværk', 10, 4), I('Konserves', 9, 4)
+        I('Frugt og grøntsager', 18, 5.5, true), I('Mejeriprodukter', 14, 5, true), I('Drikkevarer', 12, 6, true),
+        I('Økologiske æg', 6, 1.2, false, { bonus: 12 }), I('Luksuschokolade', 5, 1.0, false, { bonus: 10 }), I('Friskbagt brød', 4, 1.2, false, { bonus: 8 }),
+        I('Specialkaffe', 7, 0.8, false, { bonus: 14 }), I('Blomsterbuket', 8, 0.5, false, { bonus: 16 }), I('Delikatesseost', 9, 0.6, false, { bonus: 18 })
       ],
       upgradeCost: 4500
     },
@@ -119,8 +128,9 @@
         R('manager', 'Benzinstationschef', 1, 34, 18, 'Holder styr på den daglige drift og økonomi på stationen.', U('#7f1d1d', '#111827', null, '#ffcf5c', 'manage'), true)
       ],
       items: [
-        I('Almindelig benzin', 120, 6, true), I('Premiumbenzin', 150, 4), I('Diesel', 130, 5, true), I('Snacks', 16, 6), I('Sodavand', 12, 6),
-        I('Kaffe', 9, 5), I('Madvarer', 14, 4), I('Bilplejeprodukter', 18, 3), I('Rengøringsmidler', 12, 2)
+        I('Almindelig benzin', 120, 6, true), I('Diesel', 130, 5, true), I('Snacks', 16, 6, true),
+        I('Premiumbenzin', 100, 2, false, { bonus: 140 }), I('Bilpleje', 12, 2, false, { bonus: 18 }), I('Kaffe', 5, 3, false, { bonus: 9 }),
+        I('Energidrik', 6, 2, false, { bonus: 10 }), I('Bilvask-token', 15, 1, false, { bonus: 25 }), I('Is', 3, 2, false, { bonus: 6 })
       ],
       upgradeCost: 9000
     },
@@ -140,8 +150,9 @@
         R('manager', 'Restaurantchef', 1, 48, 12, 'Holder styr på medarbejderne, indkøb og restaurantens drift.', U('#3b1e29', '#111827', null, '#ffcf5c', 'manage'), true)
       ],
       items: [
-        I('Kød', 22, 8, true), I('Grøntsager', 8, 10, true), I('Mejeriprodukter', 12, 6), I('Forskellige madvarer', 15, 8, true), I('Krydderier', 6, 4),
-        I('Drikkevarer', 10, 14), I('Servietter', 0.5, 20), I('Takeaway-emballage', 1.2, 15), I('Rengøringsmidler', 12, 2)
+        I('Kød', 22, 8, true), I('Grøntsager', 8, 10, true), I('Drikkevarer', 10, 14, true),
+        I('Vinmenu', 25, 1.5, false, { bonus: 48 }), I('Trøffel', 18, 0.8, false, { bonus: 34 }), I('Hummer', 30, 0.5, false, { bonus: 55 }),
+        I('Dessert', 8, 1.5, false, { bonus: 16 }), I('Champagne', 22, 0.8, false, { bonus: 40 }), I('Kaffe & avec', 6, 1.5, false, { bonus: 12 })
       ],
       upgradeCost: 16000
     },
@@ -159,8 +170,9 @@
         R('manager', 'Butikschef', 1, 34, 16, 'Står for butikkens daglige drift, indkøb og personale.', U('#1f2033', '#111827', null, '#ffcf5c', 'manage'), true)
       ],
       items: [
-        I('T-shirts', 22, 10, true), I('Bukser', 45, 6), I('Jakker', 90, 3), I('Hættetrøjer', 60, 4), I('Sko', 110, 3, true),
-        I('Accessories', 35, 4), I('Bøjler', 4, 10), I('Indkøbsposer', 1, 20), I('Prismærker', 1.5, 15)
+        I('T-shirts', 22, 10, true), I('Bukser', 45, 6, true), I('Sko', 110, 3, true),
+        I('Jakker', 90, 2, false, { bonus: 130 }), I('Hættetrøjer', 60, 2, false, { bonus: 85 }), I('Accessories', 20, 2, false, { bonus: 32 }),
+        I('Solbriller', 25, 1.5, false, { bonus: 40 }), I('Luksusur', 180, 0.5, false, { bonus: 280 }), I('Parfume', 30, 1, false, { bonus: 48 })
       ],
       upgradeCost: 28000
     },
@@ -178,8 +190,9 @@
         R('manager', 'Bygningschef', 1, 40, 20, 'Organiserer bygningens drift, lejekontrakter og personale.', U('#243356', '#111827', null, '#ffcf5c', 'manage'), true)
       ],
       items: [
-        I('Rengøringsmidler', 12, 2), I('Toiletpapir', 8, 4, true), I('Printerpapir', 25, 6), I('Printertoner', 90, 2), I('Lyspærer', 15, 3),
-        I('Ventilationsfiltre', 40, 2), I('Kaffe', 18, 6), I('Te', 12, 4), I('Vand', 10, 5), I('Kontorartikler', 15, 4)
+        I('Rengøringsmidler', 12, 2, true), I('Printerpapir', 25, 6, true), I('Kaffe', 18, 6, true),
+        I('Mødelokale-pakke', 20, 0.8, false, { bonus: 45 }), I('Kaffepakke', 8, 1.5, false, { bonus: 16 }), I('Printpakke', 10, 1.5, false, { bonus: 20 }),
+        I('Fiberpakke', 15, 1.0, false, { bonus: 28 }), I('Sikkerhedspakke', 18, 0.8, false, { bonus: 32 }), I('Kontorblomster', 12, 0.6, false, { bonus: 22 })
       ],
       upgradeCost: 55000
     },
@@ -198,9 +211,9 @@
         R('clerk', 'Kontormedarbejder', 1, 18, 14, 'Tager telefoner, fakturaer og planlægger møder.', U('#e5e7eb', '#1f2937', null, '#fb923c', 'type'))
       ],
       items: [
-        I('Beton', 45, 10, true), I('Cement', 25, 8), I('Mursten', 18, 10), I('Træ', 30, 8), I('Stål', 60, 8, true), I('Glas', 50, 4),
-        I('Isolering', 25, 5), I('Gipsplader', 15, 6), I('Fliser', 35, 4), I('Tagmaterialer', 40, 4), I('Kabler', 30, 4), I('Rør', 25, 5),
-        I('Værktøj', 80, 3), I('Sikkerhedsudstyr', 60, 2)
+        I('Beton', 45, 10, true), I('Træ', 30, 8, true), I('Stål', 60, 8, true),
+        I('Specialværktøj', 35, 1.5, false, { bonus: 60 }), I('Stilladspakke', 40, 1.2, false, { bonus: 70 }), I('Sikkerhedsudstyr', 25, 1.5, false, { bonus: 44 }),
+        I('Isolering', 20, 2, false, { bonus: 34 }), I('Fliser', 28, 2, false, { bonus: 46 }), I('Kranservice', 60, 0.8, false, { bonus: 110 })
       ],
       upgradeCost: 140000
     },
@@ -219,10 +232,9 @@
         R('manager', 'Fabrikschef', 1, 50, 8, 'Leder fabrikken, planlægger produktionen og indkøb.', U('#0f172a', '#111827', null, '#ffcf5c', 'manage'), true)
       ],
       items: [
-        I('Motorer', 1800, 6, true), I('Gearkasser', 1200, 6, true), I('Dæk', 180, 16), I('Fælge', 140, 16), I('Ruder', 150, 5), I('Bildøre', 220, 10),
-        I('Karosseridele', 350, 10, true), I('Sæder', 260, 5), I('Rat', 110, 5), I('Instrumentbrætter', 300, 5), I('Batterier', 280, 5), I('Kabler', 25, 12),
-        I('Bremser', 160, 5, true), I('Lygter', 100, 10), I('Spejle', 60, 10), I('Stål', 40, 16), I('Aluminium', 50, 16), I('Plast', 14, 20), I('Glas', 45, 8),
-        I('Lak og maling', 30, 8), I('Lim', 12, 8), I('Skruer og bolte', 6, 30)
+        I('Motorer', 1800, 6, true), I('Gearkasser', 1200, 6, true), I('Stål', 40, 16, true),
+        I('Dæk', 120, 6, false, { bonus: 190 }), I('Fælge', 90, 6, false, { bonus: 140 }), I('Ruder', 100, 3, false, { bonus: 160 }),
+        I('Sæder', 180, 3, false, { bonus: 280 }), I('Batterier', 200, 3, false, { bonus: 320 }), I('Instrumentbrætter', 220, 3, false, { bonus: 350 })
       ],
       upgradeCost: 450000
     },
@@ -241,9 +253,9 @@
         R('ceo', 'Virksomhedschef', 1, 80, 8, 'Styrer virksomhedens overordnede drift, strategi og økonomi.', U('#0b1220', '#111827', null, '#ffcf5c', 'manage'), true)
       ],
       items: [
-        I('Computere', 3500, 2, true), I('Bærbare computere', 2800, 2), I('Skærme', 800, 3), I('Tastaturer', 150, 4), I('Mus', 80, 4), I('Servere', 6000, 2, true),
-        I('Serverracks', 2500, 2), I('Netværksudstyr', 1200, 2, true), I('Routere', 600, 2), I('Kabler', 20, 6), I('SSD\'er', 300, 3), I('Harddiske', 250, 3),
-        I('RAM', 180, 4), I('Reservedele', 200, 3), I('Kontorartikler', 30, 6)
+        I('Computere', 3500, 2, true), I('Servere', 6000, 2, true), I('Netværksudstyr', 1200, 2, true),
+        I('Bærbare computere', 2200, 2, false, { bonus: 3200 }), I('Skærme', 600, 2, false, { bonus: 900 }), I('Serverracks', 2000, 1.5, false, { bonus: 3000 }),
+        I('Routere', 500, 2, false, { bonus: 800 }), I('SSD\'er', 220, 3, false, { bonus: 340 }), I('Kontorartikler', 25, 4, false, { bonus: 40 })
       ],
       upgradeCost: 1500000
     },
@@ -262,8 +274,9 @@
         R('manager', 'Bankchef', 1, 85, 10, 'Står for bankens overordnede drift, indkøb og personale.', U('#0b1220', '#05070f', null, '#ffcf5c', 'manage'), true)
       ],
       items: [
-        I('Printerpapir', 25, 20), I('Blæk', 120, 8), I('Kontorartikler', 25, 10), I('Mapper', 12, 8), I('Kuverter', 8, 8), I('Materialer til betalingskort', 150, 10, true),
-        I('Printere', 700, 2), I('Computere', 3500, 3, true), I('Netværksudstyr', 1800, 2, true), I('Sikkerhedsudstyr', 2000, 2), I('Rengøringsmidler', 15, 2), I('Toiletartikler', 10, 4)
+        I('Printerpapir', 25, 20, true), I('Computere', 3500, 3, true), I('Sikkerhedsudstyr', 2000, 2, true),
+        I('Materialer til betalingskort', 150, 10, false, { bonus: 240 }), I('Printere', 700, 2, false, { bonus: 1100 }), I('Blæk', 120, 8, false, { bonus: 190 }),
+        I('Mapper', 12, 8, false, { bonus: 20 }), I('Kuverter', 8, 8, false, { bonus: 14 }), I('Netværksudstyr', 1800, 2, false, { bonus: 2900 })
       ],
       upgradeCost: 5000000
     }
@@ -285,6 +298,15 @@
   const businesses = BIZ_RAW.map((raw, index) => {
     const def = Object.assign({}, raw);
     def.index = index;
+    // ---- roller: Rengøringsmedarbejder er ALTID rolle nr. 1 (fast rækkefølge) ----
+    if (!def.roles.some((r) => r.id === 'cleaner')) {
+      def.roles.unshift(R('cleaner', 'Rengøringsmedarbejder', 1, 14, 10, 'Gør lokalerne rene og ryddelige – fast plads.', U('#2f6f8f', '#1e293b', null, '#9adcff', 'clean')));
+    } else {
+      const ci = def.roles.findIndex((r) => r.id === 'cleaner');
+      const cr = def.roles.splice(ci, 1)[0];
+      if (cr.name !== 'Rengøringsmedarbejder' && cr.name !== 'Rengøringspersonale') cr.name = 'Rengøringsmedarbejder';
+      def.roles.unshift(cr);
+    }
     const sumRaw = def.demand.reduce((a, b) => a + b, 0);
     def.demandMean = sumRaw / 24;
     def.dNorm = def.demand.map((v) => v / def.demandMean);
@@ -292,28 +314,32 @@
     def.baseWages = def.roles.reduce((a, r) => a + r.need * r.wage, 0);
     const wsum = def.roles.reduce((a, r) => a + r.weight, 0);
     def.roles.forEach((r) => { r.share = r.weight / wsum; r.max = r.need * 2; });
-    // ---- lager / indkøb ----
+    // ---- faste medarbejderpladser i rækkefølge: 500, 1.000, 1.500 … ----
+    def.slots = [];
+    def.roles.forEach((r) => { for (let k = 0; k < r.need; k++) def.slots.push({ roleId: r.id, price: SLOT_BASE_PRICE * (def.slots.length + 1) }); });
+    // ---- supplies: 3 faste varer (kritiske) + bonusvarer (valgfrie, fast bonus pr. solgt enhed) ----
     def.items = (raw.items || []).map((it, i) => {
-      const start = it.startQty != null ? it.startQty : Math.max(10, Math.ceil(it.use * 12));
+      const isBonus = (it.bonus || 0) > 0;
+      const use = it.use || 0;
+      const start = it.startQty != null ? it.startQty : (isBonus ? 0 : Math.max(10, Math.ceil(use * 12)));
       return {
-        id: 'i' + i, name: it.name, cost: it.cost, use: it.use, critical: !!it.critical,
+        id: 'i' + i, index: i, name: it.name, cost: it.cost, use, critical: !!it.critical,
+        bonus: it.bonus || 0, perCarQty: it.perCarQty || 0,
         start,
-        reorder: it.reorder != null ? it.reorder : Math.max(8, Math.round(start * 0.4)),
-        red: it.red != null ? it.red : Math.max(3, Math.round(start * 0.15)),
-        autoQty: it.autoQty != null ? it.autoQty : Math.min(100, Math.max(10, Math.ceil(start / 25) * 25)),
-        autoDefault: it.autoDefault !== false
+        reorder: it.reorder != null ? it.reorder : (isBonus ? 5 : Math.max(8, Math.round(start * 0.4))),
+        red: it.red != null ? it.red : (isBonus ? 2 : Math.max(3, Math.round(start * 0.15)))
       };
     });
-    def.cogsRef = r2(def.items.reduce((a, it) => a + it.cost * it.use, 0));           // vareforbrug pr. aktiv time ved kapacitet 1,0
+    def.requiredItems = def.items.filter((it) => it.critical);
+    def.bonusItems = def.items.filter((it) => it.bonus > 0);
+    def.cogsRef = r2(def.items.reduce((a, it) => a + (it.critical ? it.cost * it.use : 0), 0)); // vareforbrug for faste varer pr. aktiv time ved kapacitet 1,0
     def.stockStartTotal = def.items.reduce((a, it) => a + it.start, 0);
-    def.stockCapBase = raw.stockCapBase || Math.ceil((def.stockStartTotal * 1.45 + 10) / 10) * 10; // lagerkapacitet i enheder (niveau 0)
+    def.stockCapBase = raw.stockCapBase || Math.ceil((def.stockStartTotal * 1.45 + 10 + def.bonusItems.length * 10) / 10) * 10;
     def.stockUpgradeCost = raw.upgradeCost || 500;
     def.stockUpgradeMax = STOCK_UPGRADE_MAX;
-    // Faste udgifter afstemmes så de samlede udgifter ved basisbemanding er uændrede:
-    // løn (gns.) + vareforbrug (gns.) + faste udgifter = def.expenses
-    // (virksomheder med per-bil-model, fx Bilvask, kan angive fixedCost direkte)
+    // Faste udgifter afstemmes så de samlede udgifter ved grundbemanding er uændrede (løn er nu 2 % af dagens indtjening)
     def.fixed = raw.fixedCost != null ? raw.fixedCost : r2(def.expenses - def.baseWages * (def.openHoursBase / 24) - def.cogsRef);
-    if (def.fixed < 0) { def.fixed = 0; }
+    if (def.fixed < 0) def.fixed = 0;
     byId[def.id] = def;
     return def;
   });
@@ -326,7 +352,7 @@
     { id: 'm4', icon: '🛒', title: 'Supermarkedet', desc: 'Køb Lille supermarked.', goal: { type: 'ownedBiz', biz: 'grocery' } },
     { id: 'm5', icon: '⛽', title: 'Benzinstationen', desc: 'Køb Benzinstation.', goal: { type: 'ownedBiz', biz: 'gas' } },
     { id: 'm6', icon: '🍽️', title: 'Restauranten', desc: 'Køb Restaurant.', goal: { type: 'ownedBiz', biz: 'restaurant' } },
-    { id: 'm7', icon: '👥', title: 'Første ansatte', desc: 'Ansæt din første medarbejder via administrationen.', goal: { type: 'staffAny', n: 1 } },
+    { id: 'm7', icon: '👥', title: 'Første ansatte', desc: 'Ansæt din første medarbejder.', goal: { type: 'staffAny', n: 1 } },
     { id: 'm8', icon: '👗', title: 'Tøjbutikken', desc: 'Køb Tøjbutik.', goal: { type: 'ownedBiz', biz: 'clothing' } },
     { id: 'm9', icon: '🏢', title: 'Kontorbygningen', desc: 'Køb Kontorbygning.', goal: { type: 'ownedBiz', biz: 'office' } },
     { id: 'm10', icon: '🏗️', title: 'Bygherren', desc: 'Køb Byggevirksomhed.', goal: { type: 'ownedBiz', biz: 'construction' } },
@@ -375,35 +401,31 @@
     for (let k = 0; k < 24; k++) if (isOpenAt(def, (hour + k) % 24)) return k;
     return 0;
   }
-  // Åbningstidens start/slut som timer (0..24) – bruges til vagtplaner
   function openRange(def) {
     let s = -1, e = -1;
     for (let h = 0; h < 24; h++) if (isOpenAt(def, h)) { if (s < 0) s = h; e = h + 1; }
     if (s < 0) return { s: 0, e: 24 };
     return { s, e };
   }
-  // Vagtplan-presets: 'full' = hele åbningstiden, 'early' = første halvdel, 'late' = anden halvdel
+  // (vlagter er afskaffet – alle ansatte arbejder hele åbningstiden; funktionen beholdes for kompatibilitet)
   function shiftRange(def, shift) {
     const r = openRange(def);
     if (shift === 'early') return { s: r.s, e: Math.ceil((r.s + r.e) / 2) };
     if (shift === 'late') return { s: Math.floor((r.s + r.e) / 2), e: r.e };
     return r;
   }
-  // Timebaserede tal for en virksomhed (kapacitet = medarbejderdækning 0..2)
   function computeHour(def, staff, hour, capacity) {
     const d = def.dNorm[hour];
     const open = d > 1e-9;
     const autoRev = open ? def.revenue * d * capacity : 0;
-    const wages = open ? def.roles.reduce((a, r) => a + ((staff && staff[r.id]) || 0) * r.wage, 0) : 0;
+    const wages = 0; // ingen timeløn – lønnen er 2 % af dagens indtjening og afregnes ved midnat
     const variable = def.varRate * autoRev;
     const fixed = def.fixed;
     return { open, d, autoRev, wages, variable, fixed, expenses: wages + variable + fixed, net: autoRev - wages - variable - fixed };
   }
   function computeAvg(def, staff, capacity) {
     const avgAuto = def.revenue * capacity;
-    let wages = 0;
-    for (const r of def.roles) wages += ((staff && staff[r.id]) || 0) * r.wage;
-    const wagesAvg = wages * (def.openHoursBase / 24);
+    const wagesAvg = 0;
     const varAvg = def.varRate * avgAuto;
     const fixedAvg = def.fixed;
     return { avgAuto, wagesAvg, varAvg, fixedAvg, expensesAvg: wagesAvg + varAvg + fixedAvg, netAvg: avgAuto - wagesAvg - varAvg - fixedAvg };
@@ -420,15 +442,16 @@
     return Math.round(def.stockUpgradeCost * (1 + level * 0.85));
   }
   function stockDefaults(def) {
-    const items = {}, auto = {};
-    for (const it of def.items) { items[it.id] = it.start; auto[it.id] = it.autoDefault !== false; }
-    return { level: 0, items, auto };
+    const items = {};
+    for (const it of def.items) items[it.id] = it.start;
+    return { level: 0, items, orders: [], history: [] };
   }
   function stockCogsBase(def) { return def.cogsRef; }
 
   const DATA3D = {
     SECONDS_PER_GAME_HOUR, START_MINUTES, START_BANK, OFFLINE_CAP_HOURS, EMPLOYEE_UNLOCK_BIZ,
     MANUAL_DIVISOR, PASSIVE_MANUAL_FACTOR, STOCK_DELIVERY_MINUTES, STOCK_UPGRADE_MAX,
+    SLOT_BASE_PRICE, EMPLOYEE_PROFIT_SHARE,
     businesses, byId, MILESTONES,
     makeLedger, totalStaff, capacityOf, isOpenAt, hoursText, nextOpenHours, computeHour, computeAvg, manualValue, niceRound,
     openRange, shiftRange, stockCapacity, stockUpgradeCost, stockDefaults, stockCogsBase

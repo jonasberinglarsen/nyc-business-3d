@@ -1,19 +1,12 @@
-# NYC Business 3D – First Person New York 🗽
+# NYC Business 3D 🏙️
 
-Et 3D-førstepersons forretningssimulator-spil, hvor du starter bag en lille lemonadebod på et fortov i New York med **$25** og arbejder dig op til at eje hele byens forretningsliv – inkl. en bank på Wall Street.
+Et **3D first-person open-world forretningssimulator-spil** i New York – bygget helt fra bunden med Three.js (lokalt, ingen internetforbindelse nødvendig).
 
-Spillet er en **ny, selvstændig 3D-version** i sin egen mappe (`nyc-business-3d`) og rører ikke de gamle 2D-spil (`new-york-drommen` og `nyc-business-simulator`).
+Du starter med **$25** og en lille **lemonadebod** på fortovet. Gå rundt i byen, gå ind i dine bygninger, sælg lemonade, køb Bilvask, Pizzeria, Restaurant, Bank … og bliv ejer af hele New Yorks forretningsliv.
 
----
-
-## ▶️ Sådan starter du
-
-1. Åbn filen **`index.html`** i **Google Chrome** eller **Microsoft Edge** (dobbeltklik er nok).
-2. Spillet kræver **ingen internetforbindelse** – Three.js ligger lokalt i `vendor/three.min.js`.
-3. Klik på **"Start nyt liv i New York"** (eller **"Fortsæt spillet"**, hvis du har gemt tidligere).
-4. Klik i spillet for at låse musen, og gå løs!
-
-> Spillet gemmer automatisk i browserens `localStorage` (nøgle: `nyc-biz-3d-v1`). Ældre gemninger bliver automatisk opgraderet (antal medarbejdere pr. rolle bliver til navngivne medarbejdere, og alle virksomheder får et lager).
+> **Spil:** Dobbeltklik på **`index.html`** (virker i Chrome og Edge – også helt offline).
+> **Online:** https://jonasberinglarsen.github.io/nyc-business-3d/
+> **Kode:** https://github.com/jonasberinglarsen/nyc-business-3d
 
 ---
 
@@ -21,214 +14,176 @@ Spillet er en **ny, selvstændig 3D-version** i sin egen mappe (`nyc-business-3d
 
 | Knap | Handling |
 |---|---|
-| **W A S D** (eller piletaster) | Gå |
-| **Mus** | Kig rundt (klik i spillet for at låse musen) |
+| **W A S D** | Gå |
+| **Mus** | Kig rundt (klik i spillet for at låse musen igen) |
 | **Skift** | Løb |
 | **Mellemrum** | Hop |
-| **E** | Interager: åbn/luk døre, køb virksomheder ved døren, sælg/bag/arbejd ved den gyldne ring, tal med medarbejdere og kunder |
-| **P** eller **Tab** | Åbn/luk telefonen (🏢 Virksomheder · 👥 Personale · 📦 Lager · 📊 Oversigt) |
-| **Esc** | Frigør musen (lukker også telefonen) |
+| **E** | Interager: åbn/luk døre, køb virksomheder ved døren, sælg/arbejd ved den gyldne ring, tal med medarbejdere og kunder |
+| **P** eller **Tab** | Åbn/luk telefonen (📱 Virksomheder · 👥 Personale · 📦 Lager · 📊 Oversigt) |
+| **N** | Valgfri "Gem spillet & skip natten" (kun vist om aftenen/natten) |
 | **M** | Lyd til/fra |
-| **H** | Vis guide |
-| **N** | (Valgfrit, kun kl. 20:00–06:59) Gem spillet og skip natten til kl. 08:00 – kan også klikkes med knappen nederst på skærmen |
+| **H** | Hjælp / guide |
+| **Esc** | Luk telefon/modal eller frigør musen |
+
+Spillet gemmer automatisk i browserens `localStorage` (nøgle `nyc-biz-3d-v1`) – hvert 5. sekund, når fanen skjules, og når du lukker den.
 
 ---
 
-## 🗺️ Verdenen
+## 🏢 Virksomheder
 
-- **En levende New York-avenue** med biler, taxaer, lastbiler, bus, fodgængere, lyskryds med signaler, gadelamper, træer, brandhaner, skraldespande, bænke, busstoppested, metroindgang, avisbokse, parkeringsautomater, cykler, containere, reklametavler og en byggekran.
-- **Skyline** med tårne inspireret af frihedstårnet, Empire State og Chrysler.
-- **Døgnrytme og vejr:** 1 spilleg = 20 min., 1 spiltime = 50 sek. Solopgang, dag, solnedgang og nat med stjerner og tændte lys; klart, overskyet og regn med våde gader og pytter.
-- **Lyd:** procedural WebAudio-lyd (byens summen, regn, fodtrin, dørklokke, kasseapparat, horn, byggeklank, subway, fanfarer).
-- **12 virksomheder** med facade, skilt, dør der kan åbnes og fuldt udforskbare 3D-interiører:
+| Virksomhed | Pris | Åbningstid | Faste pladser |
+|---|---|---|---|
+| 🍋 Lemonadebod | Start | 08:00–20:00 | 3 |
+| 🚗 Bilvask | $2.500 | 07:00–21:00 | 7 |
+| 🍕 Pizzeria | $12.000 | 11:00–23:00 | 7 |
+| 🛒 Lille supermarked | $35.000 | 07:00–22:00 | 7 |
+| ⛽ Benzinstation | $85.000 | Døgnåben | 5 |
+| 🍽️ Restaurant | $180.000 | 11:00–23:00 | 9 |
+| 👗 Tøjbutik | $350.000 | 09:00–21:00 | 6 |
+| 🏢 Kontorbygning | $750.000 | 07:00–19:00 | 5 |
+| 🏗️ Byggevirksomhed | $2.000.000 | 06:00–18:00 | 9 |
+| 🏭 Bilfabrik | $8.000.000 | Døgnåben | 11 |
+| 💻 Teknologivirksomhed | $30.000.000 | Døgnåben | 9 |
+| 🏦 Bank | $100.000.000 | 08:00–20:00 | 8 |
 
-| Virksomhed | Pris | Åbningstid | Roller | Varer |
-|---|---:|---|---:|---:|
-| 🍋 Lemonadebod | $0 | 08–20 | 2 | 9 |
-| 🚗 Bilvask | $2.500 | 07–21 | 5 | 4 (3 + valgfrit polermiddel) |
-| 🍕 Pizzeria | $12.000 | 11–23 | 5 | 14 |
-| 🛒 Lille supermarked | $35.000 | 07–22 | 5 | 9 |
-| ⛽ Benzinstation | $85.000 | 00–24 | 5 | 9 |
-| 🍽️ Restaurant | $180.000 | 11–23 | 7 | 9 |
-| 👗 Tøjbutik | $350.000 | 09–21 | 5 | 9 |
-| 🏢 Kontorbygning | $750.000 | 07–19 | 5 | 10 |
-| 🏗️ Byggevirksomhed | $2.000.000 | 06–18 | 6 | 14 |
-| 🏭 Bilfabrik | $8.000.000 | 00–24 | 6 | 22 |
-| 💻 Teknologivirksomhed | $30.000.000 | 00–24 | 6 | 15 |
-| 🏦 Bank | $100.000.000 | 08–20 | 6 | 12 |
+- **Køb:** via telefonen (📱 Virksomheder) eller gå hen til bygningen og tryk **E** ved døren.
+- **Køb af Bilvask låser medarbejdersystemet op** for alle virksomheder.
+- Byen har en levende avenue med biler, taxaer, lastbiler, bus, fodgængere, lyskryds, gadelamper, træer, skyline, dag/nat og vejr (klart / overskyet / regn).
+- Alle 12 virksomheder har **interiør, du kan gå rundt i**, med møbler, maskiner, kunder og medarbejdere.
+- **Lyd** er procedural WebAudio (byens summen, regn, fodtrin, dørklokke, kasseapparat, horn, subway, fanfarer).
 
----
+### 💰 Sådan tjener du penge
 
-## 💼 Økonomi og fremskridt
-
-- Du starter med **$25** og lemonadeboden.
-- **🍋 Salgsbonus:** Hvert lemonade, du **selv sælger** bag boden, øger **al din indkomst permanent med +2 %** (lægges sammen: 50 salg = +100 % = 2×). Gælder manuelt salg/arbejde, automatisk omsætning og passiv indtjening i alle virksomheder – ikke løn eller faste udgifter.
-- **Før medarbejdersystemet er låst op:** du tjener penge ved at **arbejde selv**:
-  - Stå bag lemonadeboden og tryk **E**, når en kunde står ved disken.
-  - I dine øvrige virksomheder (undtagen Bilvask) viser en **gylden ring** ved disken/maskinen, hvor du kan arbejde med **E** (én aktion giver 30 spilminutters omsætning × salgsbonus og bruger lidt varer).
-  - Ubemandede, åbne virksomheder giver en lille passiv indtjening (15 %), så du aldrig står helt stille.
-- **Medarbejdersystemet låses op permanent, når du køber Bilvask (virksomhed nr. 2) for $2.500.**
-- **Telefonen (P) → 🏢 Virksomheder:** køb nye forretninger (eller gå hen til døren og tryk E). Du kan kun købe, hvis du har råd.
-- **Timeafregning:** Hver hele time kommer en toast med omsætning, vareforbrug og netto. Pengene føres løbende på kontoen.
-- **14 milepæle** guider dig fra første lemonadesalg til at eje alle 12 virksomheder. Når alle 12 er dine, vises sejrsskærmen.
-- **Offline-fremgang:** Er du væk, kører byen videre i op til **72 spiltimer** (inkl. vareforbrug, løn, auto-genbestilling og leverancer).
-- **🌙 Valgfri "Gem & skip natten":** Når klokken bliver 20:00 og butikkerne lukker (frem til kl. 07:00), dukker en knap op nederst på skærmen: **"🌙 Gem spillet & skip natten"** (genvej **N**). Det er helt frivilligt – du kan også bare lade natten gå eller gøre noget andet. Trykker du på den, gemmer spillet øjeblikkeligt og regner natten igennem til næste morgen kl. 08:00 (løn, vareforbrug, faste udgifter, auto-indkøb og leverancer), hvorefter du vågner til en ny dag med åbne butikker og en toast med nattens nettoresultat. Knappen forsvinder om dagen og efter et skip.
-- **Nyt spil / slet gemning** kan gøres fra startskærmen.
+- **Manuelt arbejde:** Gå hen til den gyldne ring og tryk **E** (eller stå bag lemonadeboden og sælg til kunden ved disken). Én aktion giver ca. 30 spilminutters omsætning (× din salgsbonus).
+- **🍋 Salgsbonus:** Hvert lemonade, du **selv sælger**, øger **al din indkomst permanent med +2 %** (lægges sammen: 50 salg = +100 % = 2×). Gælder salg, automatisk omsætning, bonusvarer og manuelt arbejde.
+- **Ansatte:** Når en virksomhed har ansatte, producerer den automatisk i åbningstiden (kapacitet efter bemanding). Uden ansatte er der en lille passiv drift (15 %).
+- **Tid:** 1 spildag = 20 min, 1 spiltime = 50 sek. Ved hver timeafregning føres omsætning − vareforbrug − faste udgifter på kontoen.
+- **Offline-fremgang:** Er du væk, kører byen videre i op til **72 spiltimer** (inkl. vareforbrug, faste udgifter, løn ved midnat og leverancer).
+- **🌙 Valgfri "Gem spillet & skip natten":** Fra kl. 20:00 til 06:59 vises en knap nederst på skærmen (genvej **N**). Den gemmer spillet og regner natten igennem til næste morgen kl. 08:00 – inkl. lønudbetaling ved midnat.
 
 ---
 
-## 👥 Medarbejdere og administration
+## 👥 Medarbejdere (Telefonen → 👥 Personale)
 
-### Roller pr. virksomhed (følger designdokumentet)
+Hver virksomhed har en **fast, nummereret række pladser**:
 
-- **Lemonadebod:** Salgsmedarbejder, Produktionsmedarbejder
-- **Bilvask:** Bilvasker, Medarbejder til indvendig rengøring, Kassemedarbejder, Vedligeholdelsesmedarbejder, Bilvaskechef
-- **Pizzeria:** Pizzakok, Kassemedarbejder, Køkkenmedhjælper, Leveringsmedarbejder, Pizzeria-chef
-- **Lille supermarked:** Kassemedarbejder, Vareopfylder, Lagermedarbejder, Rengøringspersonale, Butikschef
-- **Benzinstation:** Kassemedarbejder, Butiksmedarbejder, Vedligeholdelsesmedarbejder, Rengøringspersonale, Benzinstationschef
-- **Restaurant:** Tjener, Kok, Køkkenchef, Opvasker, Kassemedarbejder, Rengøringspersonale, Restaurantchef
-- **Tøjbutik:** Salgsmedarbejder, Kassemedarbejder, Lagermedarbejder, Rengøringspersonale, Butikschef
-- **Kontorbygning:** Receptionist, Sikkerhedsvagt, Rengøringspersonale, Vedligeholdelsesmedarbejder, Bygningschef
-- **Byggevirksomhed:** Bygningsarbejder, Ingeniør, Arkitekt, Lastbilchauffør, Byggeleder, Kontormedarbejder
-- **Bilfabrik:** Fabriksarbejder, Samlebåndsarbejder, Mekaniker, Kvalitetskontrollør, Lagermedarbejder, Fabrikschef
-- **Teknologivirksomhed:** Softwareudvikler, IT-tekniker, Designer, Kontormedarbejder, Projektleder, Virksomhedschef
-- **Bank:** Bankrådgiver, Kundeservicemedarbejder, Finansiel rådgiver, Sikkerhedsvagt, Rengøringspersonale, Bankchef
+- **Plads nr. 1 er altid Rengøringsmedarbejder til $500**, plads nr. 2 koster **$1.000**, nr. 3 **$1.500**, nr. 4 **$2.000** osv.
+- Rækkefølgen og lønnen for at ansætte følger rollerne i `data3d.js`. **Bilvask** har f.eks.: 1. Rengøringsmedarbejder ($500), 2.–3. Bilvasker ($1.000/$1.500), 4. Medarbejder til indvendig rengøring ($2.000), 5. Kassemedarbejder ($2.500), 6. Vedligeholdelsesmedarbejder ($3.000), 7. Bilvaskechef ($3.500).
+- Der er kun to knapper pr. plads: **Ansæt** (fast pris) og **Fyr** (gratis – pladsen kan genansættes til samme pris).
+- **Fastarbejde:** Ingen opgaver, vagter eller forfremmelser – alle ansatte arbejder hele åbningstiden.
 
-### Administrationsmenuen (Telefonen → 👥 Personale)
+### 💼 Løn: 2 % af dagens indtjening
 
-Vælg virksomhed via knapperne øverst. Her kan du:
-
-- **Ansætte** nye medarbejdere pr. rolle med **+** (op til 2× behovet pr. rolle) og **fyre** med **−** eller **👋 Fyr**.
-- Se alle **navngivne medarbejdere** med rolle, niveau (Ny / Erfaren / Leder), status (På arbejde / På vagt (lukket) / Fri), **løn pr. time**, **produktivitet i %** og **erfaring i arbejdsminutter**.
-- **Tildele opgaver:** Vælg hvilken arbejdsstation/opgave medarbejderen skal udføre (fx Kasse, Køkken, Servering, Rengøring, Lager, Vedligehold, Sikkerhed, Ledelse …). Medarbejderen skifter fysisk station og animation i 3D, når virksomheden er åben.
-- **Ændre arbejdstider:** Hele åbningstiden, Tidlig vagt (første halvdel af åbningstiden) eller Sen vagt (anden halvdel). Løn og bemanding følger vagten time for time.
-- **Forfremme:** Efter 120 arbejdsminutter kan en medarbejder forfremmes til **Erfaren** (+12 % løn, +6 procentpoint produktivitet), og efter 360 minutter til **Leder** (+25 % løn, +12 procentpoint – dog højst én Leder pr. rolle). Lederroller (chefer) starter som Leder.
-- Se virksomhedens **bemandingsprocent**, **lønudgift lige nu** og **forventet netto pr. time** samt et smugkig på lagerstatus.
+- **Ingen timeløn.** Hver ansat får **2 % af den virksomheds daglige indtjening**, hvor de arbejder (al omsætning i dag, inkl. bonusvarer og bilvaskens biler).
+- Beløbet vises som **"Skyldig løn"** (pr. virksomhed og i alt) og **udbetales automatisk ved midnat** – eller når du bruger "Gem & skip natten".
+- **Penge reserveres:** Du kan ikke købe virksomheder, bestille varer, opgradere lageret eller ansætte, hvis kontoen dermed kommer under den skyldige løn. (Fyring koster ingenting.)
+- Ved midnat nulstilles dagens indtjening, og en ny dag starter.
+- Eksempel: Tjener Bilvask $2.000 på en dag med 4 ansatte, får hver ansat 2 % = $40 → i alt $160 i løn.
 
 ### Sådan påvirker medarbejderne driften
 
-- **Bemanding (kapacitet):** Hver rolle har en vægt og et behov (1–2). Kapaciteten er summen af rollens vægt × min(effektive medarbejdere / behov, 2). En medarbejders effektive bidrag er dens produktivitet (0,86–1,06 + bonus for Erfaren/Leder). Ved fuld grundbemanding ≈ 100 %, med ekstra folk op til 200 %. Kun medarbejdere **på vagt** tæller med.
-- **Løn:** Trækkes automatisk som udgift pr. åben time – kun for medarbejdere på vagt. Flere eller bedre medarbejdere øger omsætningen, men også lønudgiften.
-- **Erfaring** optjenes, mens medarbejderen er på vagt og virksomheden har åbent.
+- **Bemanding (kapacitet):** Hver rolle har en vægt og et behov. Kapaciteten er summen af rollens vægt × min(sum af effektivitet / behov, 2). Flere og bedre medarbejdere øger omsætningen.
+- **Bilvask:** Flere bilvaskere gør hver bil færdig hurtigere, og mere bemanding giver flere biler i timen.
+- **Lemonadebod:** En Salgsmedarbejder betjener køen automatisk, en Produktionsmedarbejder laver lemonade bag boden, og Rengøringsmedarbejderen går rundt om boden og gør rent.
+- **3D:** Når virksomheden er ejet, medarbejdersystemet låst op og åbent, kan du møde dine navngivne medarbejdere fysisk i bygningen – de går rundt og arbejder/sidder/rydder op efter deres rolle.
 
-### 3D-medarbejderne
+---
 
-- Møder fysisk ind i virksomheden, når den er ejet, medarbejdersystemet låst op, den har åbent, og medarbejderen er på vagt.
-- Bærer **rolleuniform** (chefhat, kasket, visir, hjelm, svejsemaske, forklæde, vest, accentfarve).
-- Går rundt på arbejdspladsen og udfører realistiske animationer efter opgaven: kasse/disk, servering med bakke, madlavning, ovn, opvask, rengøring med moppe, bære kasser, tunge løft, svejsning med værktøj, sprøjtemaling, skrive på computer, holde opsyn, lede/patruljere m.m.
-- Holder **pauser** og går til personalerummet/pauseområdet.
-- **Kunderne** kommer ind i ejede, åbne virksomheder, går mellem butikkens/restaurantens offentlige områder og stiller sig ved disken. Kunderne vælger aldrig personalerum, lager eller chefkontor (personalzoner) – hver bygning har en markeret personalzone, og kundernes ruter filtreres efter den.
-- Ved lemonadeboden betjener en Salgsmedarbejder køen automatisk, mens en Produktionsmedarbejder laver lemonade bag boden.
+## 📦 Lager & indkøb (Telefonen → 📦 Lager)
+
+Under **📦 Lager** er der to underfaner: **📦 Supplies** og **🏗️ Lageropgraderinger**.
+
+### 📦 Supplies – 3 faste varer + 6 bonusvarer
+
+Hver virksomhed har præcis **9 varer**:
+
+- **3 faste varer** (kræves for drift): f.eks. Pizzeria: Pizzadej, Tomatsauce, Mozzarella · Bilvask: Bilshampoo, Vand, Glasrens · Bank: Printerpapir, Computere, Sikkerhedsudstyr.
+- **6 bonusvarer (valgfrie)** i deres egen sektion **"⭐ Bonusvarer (valgfrie)"**: f.eks. Pizzeria: Trøffelolie (+$18), Prosciutto (+$20), Burrata (+$14), Chili-honning (+$9), San Marzano-tomater (+$11), Hvidløgsolie (+$7) · Bilvask: Polermiddel (+$24), Bilvoks (+$18), Dækglans (+$12), Rudeafvisende (+$14), Keramisk forsegling (+$30), Luftfriskner (+$8).
+
+**Sådan virker det:**
+
+- **Faste varer** bruges automatisk, mens virksomheden er åben og producerer (forbrug pr. aktiv time × efterspørgsel × kapacitet). Er en fast vare udsolgt, falder produktionen forholdsmæssigt (Bilvasken holder pause, indtil der er varer nok).
+- **Bonusvarer sælges automatisk med virksomhedens salg** og giver et **fast bonusbeløb pr. solgt enhed** – pengene føres ind med det samme som ekstra indtjening:
+  - I Bilvask sælges bonusvarer **pr. bil** (1 stk. pr. bil, så længe der er nok på lager). Polermiddel (+$24) er den gamle +20 %-bonus.
+  - I de øvrige virksomheder sælges de pr. aktiv time (samme forbrugsmodel som de faste varer) og ved manuelt arbejde.
+  - Er en bonusvare udsolgt, kører driften videre uden bonus.
+- **Kostpris < bonus** for alle bonusvarer, så der er altid fortjeneste pr. solgt enhed.
+- **Farver:** 🟢 god beholdning · 🟡 lavt lager · 🔴 næsten tom · ⚪ udsolgt/ikke købt.
+- **Bestil:** Skriv antal i det lille felt (standard 25) og tryk den store **Bestil**-knap. **Pengene trækkes straks**, og en lastbil leverer efter **45 spilminutter** ved virksomhedens **LAGER**-område (med aflæsser og kasser/paller i 3D).
+- **Ingen auto-genbestilling** – du bestiller selv.
+- **Advarsler:** Når en **fast vare** krydser en grænse (🟢→🟡, 🟡→🔴 eller →⚪), vises en advarsel i **øverst til højre i 10 sekunder** (gul → rød → rød alarm). Flere advarsler stabler. HUD-pillen viser hele tiden, hvor mange faste varer der mangler eller er lave. (Bonusvarer giver ingen advarsler.)
+- **Aktive bestillinger** og **tidligere leverancer** (bag "Vis mere") vises under varene.
+
+### 🏗️ Lageropgraderinger
+
+- Hver virksomhed har **4 lager-niveauer**; hvert niveau giver **+25 % kapacitet** (f.eks. Bilvask 150 → 188 → 225 → 263 → 300).
+- Prisen stiger for hvert niveau. Knappen **"Opgrader lager (+25 %)"** viser niveau, kapacitet og pris.
+- Lagerkøb og opgraderinger er penge bundet i beholdning (ikke driftsudgift). Først når varerne bruges/sælges, registreres de som **vareforbrug** i timeafregningen.
 
 ---
 
 ## 🚗 Bilvask – drive-in, port og betaling pr. bil
 
-Bilvasken er bygget om, så den ikke længere giver penge ved at trykke på en knap:
-
-- **Port i facaden:** Bilvasken har fået en rigtig **drive-in-port** med et rullende gitter (og en bagudkørsel med gitter bagerst i hallen). Den gamle indgangsdør er flyttet til venstre side, så man kan gå ind i receptionen som normalt.
-- **Bilerne kommer af sig selv:** I åbningstiden (07–21) kører en bil hen til porten, porten åbner, bilen kører ind i vaskehallen, bliver vasket (børsterne kører, vandstråler og skum sprøjter), og bagporten åbner, så bilen kører ud bagom. Porten lukker bag bilen igen.
-- **$120 pr. bil:** Når bilen er færdigvasket og kører ud, føres **$120** ind på kontoen automatisk (med mindre salgsbonus fra lemonaderne). Der er **ingen gylden ring / intet E-knap** i bilvasken.
-- **Kun tre faste varer:** Lageret i Bilvask har kun **Bilshampoo, Vand og Glasrens** – alle til **$10 pr. enhed**. Forbrug pr. bil: **1 Bilshampoo, 2 Vand og 1 Glasrens** (= $40). Er en af de tre udsolgt, holder bilvasken pause og tager ikke imod flere biler, indtil du bestiller mere.
-- **Valgfrit polermiddel (+20 %):** Du kan desuden købe **Polermiddel** ($15 pr. enhed). Det er helt frivilligt – men har du polermiddel på lager, bruges 1 stk. pr. bil, og bilen giver **+20 % = $144** i stedet for $120 (dvs. +$24 pr. bil). Polermiddel har **auto-genbestilling slået fra fra start**, så du selv vælger, om du vil købe det (du kan altid slå auto til/fra under 📦 Lager).
-- **Medarbejdere:** Flere **Bilvaskere på vagt** gør hver bil færdig hurtigere (kortere vasketid), og mere personale på vagt øger antallet af biler i timen (op til 1,5×). Uden personale kommer der færre biler (ca. 35 % fart). Løn og faste udgifter trækkes som normalt.
-- **Økonomi:** Lageret starter med 20 Bilshampoo, 40 Vand og 20 Glasrens samt 0 Polermiddel (kapacitet 150 enheder, kan opgraderes). Bilvasken har faste udgifter på $30/time. Ved offline-beregning og "skip nat" simuleres det forventede antal biler (inkl. forbrug og polermiddel-bonus), så bilvasken også tjener penge, mens du er væk.
-- **Se det i 3D:** Gå hen til Bilvask (nordside, lige over for lemonadeboden) og vent på en bil – eller kig ind i hallen gennem vinduet. Den faste blå udstillingsbil står i venstre bås; højre bås er den levende vaskebås.
-
-## 📦 Lager & indkøb (Telefonen → 📦 Lager)
-
-Hver virksomhed har sit eget lager med de varer fra designdokumentet, der hører til virksomheden (4–22 varetyper pr. virksomhed – se `data3d.js`). Bortset fra Bilvask (se ovenfor) har hver virksomhed 9–22 varer med forbrug pr. aktiv time.
-
-### Sådan bruger du menuen
-
-- Vælg virksomhed via knapperne øverst (røde/gule tal viser antal varer, der mangler eller er lave).
-- **Oversigt:** Lagerkapacitet (brugt / maks. + antal enheder på vej), **Lagerudgifter** (samlet købt ind), **Vareforbrug** (samlet brugt/solgt), leveringsgrad, lagerstatus, opgraderingsknap og auto-genbestilling for alle varer.
-- **Varer:** Hver vare viser en farvekodet status (🟢 God beholdning, 🟡 Lavt lager, 🔴 Næsten tom, ⚪ Ikke på lager), en beholdningsbar, antal tilbage (plus "på vej"), indkøbspris pr. enhed, forbrug pr. aktiv time, genbestillingsgrænse og en ⭐-mærkning for **nødvendige varer**.
-- **Bestil:** Vælg **10, 25, 50, 100** eller skriv et **selvvalgt antal** og tryk Bestil. Knapper deaktiveres, hvis der ikke er plads på lageret eller penge nok.
-- **Aktive bestillinger:** Viser vare, antal, pris, forventet leveringstidspunkt (kl.) og status (på vej / lastbil ankommet / aflæsses).
-- **Tidligere bestillinger & leverancer:** Historik med antal, pris, bestillingstidspunkt, leveringstidspunkt og om den var auto.
-- **Auto-genbestilling:** Kan slås til/fra **pr. vare** (eller samlet). Når en vare med auto når sin genbestillingsgrænse, bestilles automatisk (typisk 25–100 stk., hvis der er plads og penge), og varen leveres efter samme tid som manuelle ordrer.
-- **Lageropgraderinger:** Opgrader lageret op til 4 niveauer – hvert niveau giver **+25 % lagerkapacitet** og koster mere for hvert niveau (prisen afhænger af virksomheden).
-
-### Forbrug og udsolgte varer
-
-- Varer bruges automatisk, mens virksomheden er åben og producerer: forbrug = varens forbrugsrate × efterspørgsel × kapacitet (eller 0,15 ved passiv drift uden personale). Manuelt arbejde bruger også en lille mængde varer.
-- **Nødvendige varer (⭐):** Hvis en eller flere er udsolgt, falder virksomhedens produktion/omsætning forholdsmæssigt (leveringsgrad = andel af nødvendige varer på lager). Er alle nødvendige varer udsolgt, **stopper driften helt**, og manuelt arbejde afvises med en besked om at bestille mere.
-- Advarsler (toast + HUD-pille + farver i menuen) kommer, når en vare bliver lav, næsten tom eller udsolgt.
-
-### Fysiske leverancer i 3D
-
-- Når du bestiller, kører en **leveringslastbil** efter ca. 45 spilminutter hen til virksomhedens side af gaden og stopper ved kantstenen ved **LAGER-området**.
-- På fortovet sættes kasser/paller/kasser alt efter virksomhedstype af. En **aflæsser** (i hjelm og arbejdstøj) bærer dem én for én fra lastbilen hen til lagerområdet, hvor de forsvinder ind på lageret – og lagerbeholdningen opdateres.
-- Ved hver bygning (undtagen lemonadeboden, hvis lager er bodens egen hylde/køleboks) står et synligt **LAGER-område** med skilte og stakke af kasser/paller. Antallet af synlige stabler følger hvor fyldt lageret er – du kan gå forbi i første person og se lageret vokse og skrumpe.
-- Leverancer til lemonadeboden kommer også med lastbil til fortovet ved boden.
-- Er du offline, gennemføres leverancer og auto-bestillinger automatisk i beregningen.
-
-### Lagerets økonomi (ingen dobbelttælling)
-
-- **Lagerkøb** (og lageropgraderinger) trækker penge fra kontoen med det samme og registreres som **beholdning / lagerudgift** – **ikke** som driftsudgift i timeafregningen.
-- Når varerne **bruges eller sælges**, registreres deres indkøbspris som **vareforbrug** (COGS) og indgår i virksomhedens udgifter og nettooverskud.
-- Timeafregningen viser: Omsætning · Vareforbrug · Netto. Telefonens Oversigt viser samlede **Lagerudgifter** og samlet **Vareforbrug**.
-- Den gamle procentbaserede variable udgift er erstattet af det faktiske vareforbrug; de faste udgifter er afstemt, så de samlede udgifter ved grundbemanding og gennemsnitlig efterspørgsel svarer til den oprindelige balance.
+- **Drive-in-port** i facaden med rullende gitter (og bagudkørsel bagerst i hallen).
+- I åbningstiden kører biler selv hen til porten, porten åbner, bilen køres ind, vaskes (børster, sæbe/skum, vand) og kører ud bagom.
+- **$120 pr. bil** (× salgsbonus fra lemonader) føres ind, når bilen er færdig – ingen knap at trykke på.
+- **Faste varer pr. bil:** 1 Bilshampoo, 2 Vand, 1 Glasrens (alle $10/enhed).
+- **Bonusvarer pr. bil:** 1 stk. af hver bonusvare på lager → fast bonus (Polermiddel +$24, Bilvoks +$18, Dækglans +$12, Rudeafvisende +$14, Keramisk forsegling +$30, Luftfriskner +$8).
+- Lageret starter med 20 Bilshampoo, 40 Vand, 20 Glasrens og 0 bonusvarer (kapacitet 150).
+- Faste udgifter: $30/time. Løn: 2 % af bilvaskens daglige indtjening pr. ansat.
 
 ---
 
-## 🚪 Personalerum og områder kun for medarbejdere
+## 📱 Telefonen (forenklet)
 
-- Hver bygning har personalefaciliteter: **pauseområde/personalerum** (markeret med STAFF ONLY-skilte), **omklædningsskabe/lockers**, **lagerområde** (LAGER), **chefkontor/ledelsesområde** og personaletoiletter hvor det passer i indretningen.
-- Hver bygning har en defineret **personalzone** (området omkring pausepladsen). Kunderne vælger aldrig destinationer i personalzonen, og deres kundepunkter filtreres, så de ikke kan gå ind i personalerummet. Medarbejderne bruger området til pauser og ophold.
-- Bemærk: Personalerummene er markeret med zoner, skilte og indretning – ikke aflåste døre (åbne rumløsninger), så spilleren kan frit gå rundt overalt i sin egen virksomhed.
+Fire store faner: **🏢 Virksomheder**, **👥 Personale**, **📦 Lager**, **📊 Oversigt**.
 
----
-
-## 🎨 Grafik og teknik
-
-- **Three.js r160** (UMD, lokal fil) – WebGL, ACES-tone mapping, bløde skygger, tåge, dynamisk himmel (shader-dome), sol/måne, stjerner, skyer.
-- Al grafik bygges **proceduralt** i kode (canvas-teksturer og figurer af bokse, cylindre og kugler) – ingen billedfiler.
-- **Ydeevne:** Automatisk lavere renderingsopløsning, hvis FPS falder under ca. 25. Interiører og lys er kun aktive i nærheden.
-- **Kollision:** Vægge, facader, døre (lukkede), møbler, maskiner, gadelamper, biler, træer, lagerreoler m.m. har kollisionsbokse.
-- **Gemning:** Automatisk hvert 5. sekund, ved skjulte faner og når du lukker fanen.
+- **🏢 Virksomheder:** Enkel liste – køb med ét klik, se åbningstider, status og forventet netto pr. time.
+- **👥 Personale:** Vælg virksomhed (chips), se dagens indtjening og skyldig løn, og brug **Ansæt** / **Fyr** på de nummererede pladser.
+- **📦 Lager:** Vælg virksomhed, skift mellem **📦 Supplies** og **🏗️ Lageropgraderinger**. Hver vare har ét stort **Bestil**-felt med antal.
+- **📊 Oversigt:** Dit imperium, dagens indtjening, skyldig løn, netto pr. time, ansatte, vejr og lemonade-bonus. Milepæle og "Styr spillet" ligger bag "Vis mere".
 
 ---
 
-## 📁 Filer
+## 🎯 Milepæle
+
+14 milepæle fører dig fra første lemonade til Wall Street-legenden (ej alle 12 virksomheder). Den næste milepæl vises nederst til venstre på HUD'en; alle kan ses i telefonen under 📊 Oversigt.
+
+---
+
+## 🗂️ Filer
 
 | Fil | Indhold |
 |---|---|
-| `index.html` | UI-skal: loading, startskærm, HUD, telefon (4 apps), modaler, script-rækkefølge |
+| `index.html` | UI, HUD, telefon, startskærm, modaler |
 | `style.css` | Al styling (HUD, telefon, medarbejderkort, lagerkort, animationer) |
 | `vendor/three.min.js` | Three.js r160 (lokalt, offline) |
-| `data3d.js` | Virksomheder, priser, roller, uniformer, **varer/priser/forbrug**, økonomi, åbningstider, milepæle (`window.DATA3D`) |
-| `engine3d.js` | Teksturgeneratorer, materialecache, geometrihjælpere, møbel/prop-byggere, køretøjer, personer og positur-animationer |
-| `interiors3d.js` | Bygningsskaller, alle 11 interiører + arbejdspladser/rollepladser, lemonadeboden |
-| `world3d.js` | Gader, himmel/vejr, skyline, baggrundsbygninger, gadeinventar, trafik, fodgængere, lys, interiør-NPC-runtime (medarbejdere/kunder), **LAGER-områder, leveringslastbiler og aflæsning**, samtale- og interaktionsopslag |
-| `game3d.js` | Spiltilstand, gemning/migration/offline, førstepersons-controller, økonomi, **medarbejder-roster og -administration, lager/indkøb/auto-genbestilling, leveringslogik**, telefon-UI, milepæle, lyd, HUD, main loop |
+| `data3d.js` | Virksomheder, priser, åbningstider, roller, **faste pladser ($500 × nr.)**, varer (3 faste + 6 bonus), milepæle |
+| `engine3d.js` | Procedurale figurer: personer, biler, møbler, maskiner, teksturer |
+| `interiors3d.js` | Interiører til alle 12 virksomheder + lemonadeboden, arbejdsstationer, LAGER-områder |
+| `world3d.js` | Gader, himmel/vejr, skyline, trafik, fodgængere, interior-NPC-runtime (medarbejdere/kunder), bilvask-FSM, leveringslastbiler |
+| `game3d.js` | Spiltilstand, gemning/migration/offline, controller, økonomi, **medarbejdere (faste pladser, 2 % løn, skyldig løn-reservation)**, **lager/indkøb/bonusvarer**, telefon-UI, HUD, lyd, milepæle |
 
-### Åbningsrækkefølge
-`vendor/three.min.js` → `data3d.js` → `engine3d.js` → `interiors3d.js` → `world3d.js` → `game3d.js` (klassiske scripts, så det virker via `file://`).
+### Teknisk (til nysgerrige)
 
----
-
-## 🔧 Sådan kan du selv ændre spillet
-
-- **Roller:** I `data3d.js` er hver rolle `R(id, navn, behov, løn, vægt, opgave, U(trøje, bukser, hat, accent, arbejdsstil, pauseAnimation, gangAnimation), erLeder)`. Arbejdsstil (`ws`): `counter, cook, oven, sink, clean, carry, serve, type, patrol, guard, manage, lift, spark, spray`. Ved `patrol` kan `pause` (fx `spray`, `spark`, `lift`, `type`, `cook`) og `walk` (fx `carry`) angives.
-- **Varer:** Hver virksomhed har `items: [I(navn, indkøbspris, forbrug pr. aktiv time, kritisk?)]` og `upgradeCost`. Startbeholdning (12 × forbrug, min. 10), genbestillingsgrænse (40 %), rød grænse (15 %) og lagerkapacitet (startbeholdning × 1,45) beregnes automatisk. `fixed` afstemmes automatisk, så totaludgifterne ved grundbemanding bevarer balancen.
-- **Konstanter:** `SECONDS_PER_GAME_HOUR` (50), `START_MINUTES` (480), `START_BANK` (25), `OFFLINE_CAP_HOURS` (72), `EMPLOYEE_UNLOCK_BIZ` (`'carwash'`), `STOCK_DELIVERY_MINUTES` (45), `STOCK_UPGRADE_MAX` (4), `MANUAL_DIVISOR` (2.0), `PASSIVE_MANUAL_FACTOR` (0.15) i toppen af `data3d.js`.
-- **Løn-/forfremmelsesregler:** `LEVEL_MULT`, `LEVEL_EFFORT`, og XP-grænser (120/360 min) i `game3d.js`.
-- **Replikker:** `TALK`, `CUST_LINES`, `LEMON_LINES` i `world3d.js`.
+- **Ingen moduler:** Alle scripts er klassiske `<script src>`-filer, så spillet virker offline ved dobbeltklik på `index.html`.
+- **Roller:** I `data3d.js` er hver rolle `R(id, navn, behov, gammel_løn, vægt, opgave, U(tøj…), chef?)`. `Rengøringsmedarbejder` tilføjes/flyttes altid til rolle nr. 1. `def.roles[i].share = vægt / sum(vægte)`, og `def.slots` er den faste pladsrække: `{ roleId, price: 500 × (nr.) }`.
+- **Varer:** `I(navn, indkøbspris, forbrug pr. aktiv time, kritisk?, { bonus, perCarQty, startQty, reorder, red })`. `def.requiredItems` = de 3 kritiske, `def.bonusItems` = de 6 med `bonus > 0`. `def.cogsRef` = vareforbrug for faste varer pr. aktiv time.
+- **Konstanter:** `SECONDS_PER_GAME_HOUR` (50), `START_MINUTES` (480), `START_BANK` (25), `OFFLINE_CAP_HOURS` (72), `EMPLOYEE_UNLOCK_BIZ` (`'carwash'`), `STOCK_DELIVERY_MINUTES` (45), `STOCK_UPGRADE_MAX` (4), `SLOT_BASE_PRICE` (500), `EMPLOYEE_PROFIT_SHARE` (0,02).
+- **Løn:** `S.todayRevenue[virksomhed]` opsummerer dagens bruttoindtjening. `owedWagesNow() = Σ fyldtePladser × 0,02 × todayRevenue`. `settleDailyWages()` kaldes ved midnat (både i `advanceClock`, `simulateOffline` og `skipNight`) og trækker `min(total, konto)`.
+- **Reservation:** `spendBlocked(cost)` blokerer køb, hvis `konto − cost < owedWagesNow()`.
+- **RNG:** `mulberry32`-baseret deterministisk generator til verden og vejr.
+- **Migration af gamle gemninger:** Gamle medarbejderlister (med `roleId`/`level`/`task`/`shift`) mappes over på de faste pladser efter rolle; gamle lagerbeholdninger med et andet varelayout nulstilles til standard (lager-niveau og evt. gyldige bestillinger bevares).
 
 ---
 
-## ⚠️ Ærlige begrænsninger
+## ⚠️ Kendte begrænsninger / designvalg
 
 - **Byen er én detaljeret blok** (avenue + krydsgade + baggrundskarréer og skyline), ikke hele Manhattan.
 - **Interiørerne er ét plan** med højt til loftet; elevatorer/trapper er dekoration.
-- **Interiør og lager er procedural lavpoly-grafik:** Varer vises ikke 1:1 som enkelte hyldeprodukter; i stedet viser hvert LAGER-område en stak kasser/paller, hvis antal følger den samlede lagerbeholdning, og leverancer vises som kasser/paller, der bæres ind. Lemonadebodens lager vises via bodens hylde/køleboks og UI.
+- **Interiør og lager er procedural lavpoly-grafik:** Varer vises ikke 1:1 som enkelte hyldeprodukter; hvert LAGER-område viser en stak kasser/paller, der vokser med lagerbeholdningen.
 - **Lagerforbrug er kontinuerligt** (pr. aktiv time) og ikke knyttet til enkelte kunde-NPC'er; manuelt arbejde bruger derfor også en lille vareportion.
-- **Medarbejderne** følger enkle ruter/stationer og skifter opgave/station visuelt, når du ændrer deres opgave; de har ikke avanceret pathfinding (kan gå gennem hinanden og gennem åbne områder, men ikke gennem vægge i deres faste punkter). Pauser og erfaring optjenes løbende.
-- **Vagtplaner** er tre presets (hele åbningstiden, tidlig, sen) – ikke frie minuttal.
-- **Personalerum** er markerede zoner/områder med skilte og indretning; kunder vælger dem aldrig, men der er ikke fysiske låste døre omkring dem.
-- **Ingen touch-styring** – kræver mus og tastatur.
-- **Test:** Al spillogik er automatisk gennemtestet i headless Chrome (software-WebGL), og udseendet er verificeret via skærmbilleder; den faktiske billedhastighed på din computer er ikke målt her.
-
-God fornøjelse med at bygge dit New York-imperium! 🗽🍋
+- **Bilvaskens biler i 3D** er drevet af en simpel tilstandsautomat (ankomst → port åbner → kør ind → vask → kør ud), ikke fysisk bilkørsel.
+- **Medarbejderne** følger enkle ruter/stationer og har ikke avanceret pathfinding (kan gå gennem hinanden).
+- **Løn** beregnes på **bruttoindtjening** (omsætning), ikke overskud, og afregnes først ved midnat – "Skyldig løn" kan derfor vokse i løbet af dagen.
+- **Test:** Spillogikken (pladser, ansæt/fyr, lønreservation, midnatsafregning, bonusvarer, bilvask pr. bil, lagerbestilling med straks betaling og 45 min levering, advarsler i 10 sek., gem/indlæs og gammel-save-migration) er automatisk gennemtestet i headless Chrome, og udseendet er verificeret via skærmbilleder; den faktiske billedhastighed afhænger af computerens grafik.

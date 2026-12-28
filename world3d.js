@@ -796,6 +796,26 @@ W3D.updateLemonade = function (dt, t, ctx) {
   const open = !!ctx.lemonadeOpen;
   const sellerHired = ctx.unlocked && ctx.lemonadeStaff && ctx.lemonadeStaff.seller > 0;
   const makerHired = ctx.unlocked && ctx.lemonadeStaff && ctx.lemonadeStaff.maker > 0;
+  const cleanerHired = ctx.unlocked && ctx.lemonadeStaff && ctx.lemonadeStaff.cleaner > 0;
+  // rengøringsmedarbejder (fast plads nr. 1) – går rundt om boden og gør rent
+  if (cleanerHired !== L.sigCleaner) {
+    L.sigCleaner = cleanerHired;
+    if (cleanerHired) {
+      const p = makePerson({ shirt: '#2f6f8f', pants: '#1e293b', hat: 'cap', accent: '#9adcff', hatColor: '#2f6f8f', scale: 0.98 });
+      const pts = st.cleanerPoints || [{ x: st.x - 2.6, z: 10.6 }]; const cp = pts[0];
+      p.group.position.set(cp.x, groundHeightAt(cp.x, cp.z), cp.z); scene.add(p.group);
+      L.cleaner = { p, seg: 1, wait: 0 }; L.cleanerName = pickName();
+    } else { if (L.cleaner) scene.remove(L.cleaner.p.group); L.cleaner = null; }
+  }
+  if (L.cleaner) {
+    const cl = L.cleaner; const pts = st.cleanerPoints || [{ x: st.x - 2.6, z: 10.6 }, { x: st.x + 2.6, z: 10.6 }];
+    const tgt = pts[cl.seg % pts.length]; const gp = cl.p.group;
+    const dx = tgt.x - gp.position.x, dz = tgt.z - gp.position.z; const d = Math.hypot(dx, dz);
+    if (open) {
+      if (d > 0.14) { const sp = 0.8; gp.position.x += (dx / d) * sp * dt; gp.position.z += (dz / d) * sp * dt; gp.position.y = groundHeightAt(gp.position.x, gp.position.z); gp.rotation.y = Math.atan2(dx, dz); posePerson(cl.p, dt, sp, 'clean', t); }
+      else { cl.wait -= dt; gp.rotation.y = Math.atan2(dx, dz); posePerson(cl.p, dt, 0, 'clean', t); if (cl.wait <= 0) { cl.seg = (cl.seg + 1) % pts.length; cl.wait = 2.6; } }
+    } else posePerson(cl.p, dt, 0, 'stand', t);
+  }
   // seller & maker persons
   if (sellerHired !== L.sigSeller) {
     L.sigSeller = sellerHired;
