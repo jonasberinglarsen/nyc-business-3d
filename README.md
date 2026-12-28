@@ -153,7 +153,7 @@ Hver virksomhed har præcis **9 varer**:
   - Er en bonusvare udsolgt, kører driften videre uden bonus.
 - **Kostpris < bonus** for alle bonusvarer, så der er altid fortjeneste pr. solgt enhed.
 - **Farver:** 🟢 god beholdning · 🟡 lavt lager · 🔴 næsten tom · ⚪ udsolgt/ikke købt.
-- **Bestil:** Skriv antal i det lille felt (standard 25) og tryk den store **Bestil**-knap. **Pengene trækkes straks**, og en lastbil leverer efter **45 spilminutter** ved virksomhedens **LAGER**-område (med aflæsser og kasser/paller i 3D).
+- **Bestil:** Skriv antal i det lille felt (standard **1** – feltet bliver markeret, når du klikker i det, så du bare kan skrive et nyt tal) og tryk den store **Bestil**-knap. **Pengene trækkes straks**, og en lastbil leverer efter **45 spilminutter** ved virksomhedens **LAGER**-område (med aflæsser og kasser/paller i 3D).
 - **Ingen auto-genbestilling** – du bestiller selv.
 - **Advarsler:** Når en **fast vare** krydser en grænse (🟢→🟡, 🟡→🔴 eller →⚪), vises en advarsel i **øverst til højre i 10 sekunder** (gul → rød → rød alarm). Flere advarsler stabler. HUD-pillen viser hele tiden, hvor mange faste varer der mangler eller er lave. (Bonusvarer giver ingen advarsler.)
 - **Aktive bestillinger** og **tidligere leverancer** (bag "Vis mere") vises under varene.

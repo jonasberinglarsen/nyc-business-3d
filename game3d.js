@@ -1746,7 +1746,8 @@ function stockItemRowHTML(bizId, def, st, it, required) {
   const label = required ? { green: 'God beholdning', yellow: 'Lavt lager', red: 'Næsten tom', out: 'Udsolgt' }[status] : (q > 0.0001 ? 'På lager' : 'Ikke købt');
   const ref = Math.max(1, it.start > 0 ? it.start * 1.3 : (it.reorder || 5) * 2.5);
   const fillPct = Math.min(100, Math.round(q / ref * 100));
-  const cost25 = Math.round(it.cost * 25 * 100) / 100;
+  const defQty = 1; // standard-antalt i Bestil-feltet for alle varer i alle virksomheder (før 25) – skriv selv et større tal for at købe flere
+  const costDef = Math.round(it.cost * defQty * 100) / 100;
   const usage = def.perCar ? `${fmtQty(it.perCarQty)} pr. bil` : `${fmtQty(it.use)}/time`;
   const badge = it.bonus > 0 ? `<em class="bonus-badge" title="Fast bonus hver gang varen bliver solgt">+${fmtMoney(it.bonus)} ${def.perCar ? 'pr. bil' : 'pr. stk.'}</em>` : '';
   const badge2 = (bizId === 'carwash' && it.name === 'Polermiddel') ? `<em class="bonus-badge soft">+20 %</em>`
@@ -1759,9 +1760,9 @@ function stockItemRowHTML(bizId, def, st, it, required) {
     <div class="sr-bar"><i style="width:${fillPct}%"></i></div>
     <div class="sup-meta"><span>Beholdning <b>${fmtQty(q)}</b>${pq > 0 ? ` <em>(+${fmtQty(pq)} på vej)</em>` : ''}</span><span>Pris <b>${fmtMoney(it.cost)}</b></span><span>Forbrug <b>${usage}</b></span>${required ? `<span>Bestil ved <b>${fmtQty(it.reorder)}</b></span>` : ''}</div>
     <div class="sup-order">
-      <input type="number" min="1" max="999" step="1" value="25" data-qty="${bizId}|${it.id}" aria-label="Antal ${htmlEsc(it.name)}">
+      <input type="number" min="1" max="999" step="1" value="${defQty}" data-qty="${bizId}|${it.id}" aria-label="Antal ${htmlEsc(it.name)}">
       <button type="button" class="btn btn-buy order-btn" data-order2="${bizId}|${it.id}">Bestil</button>
-      <span class="order-cost" data-cost="${it.cost}">= ${fmtMoney(cost25)}</span>
+      <span class="order-cost" data-cost="${it.cost}">= ${fmtMoney(costDef)}</span>
     </div>
   </div>`;
 }
@@ -1982,6 +1983,7 @@ function bindEvents() {
     const cost = Number(hint.dataset.cost) || 0; const q = Math.max(0, Math.floor(Number(el.value) || 0));
     hint.textContent = '= ' + fmtMoney(Math.round(cost * q * 100) / 100);
   });
+  $('phoneBody').addEventListener('focusin', (e) => { const el = e.target; if (el && el.matches && el.matches('input[data-qty]')) el.select(); }); // markér standard-antallet, så man bare kan skrive et nyt tal
   // top buttons
   $('muteBtn').addEventListener('click', () => { sfx.init(); toggleMute(); });
   $('helpBtn').addEventListener('click', () => { sfx.init(); showHelpModal(); });
