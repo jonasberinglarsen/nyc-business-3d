@@ -18,7 +18,8 @@ Du starter med **$25** og en lille **lemonadebod** på fortovet. Gå rundt i bye
 | **Mus** | Kig rundt (klik i spillet for at låse musen igen) |
 | **Skift** | Løb |
 | **Mellemrum** | Hop |
-| **E** | Interager: åbn/luk døre, køb virksomheder ved døren, sælg/arbejd ved den gyldne ring, tal med medarbejdere og kunder |
+| **E** | Interager: åbn/luk døre, køb virksomheder ved døren, sælg et færdigt lemonadeglas til kunden, arbejd ved den gyldne ring i de andre virksomheder, tal med medarbejdere og kunder |
+| **Venstre museklik** | Alt det fysiske bag lemonadeboden: tag/sæt kasse, åbn kasse, tag vare, læg i blenderen, blend, hæld op i glas |
 | **P** eller **Tab** | Åbn/luk telefonen (📱 Virksomheder · 👥 Personale · 📦 Lager · 📊 Oversigt) |
 | **N** | Valgfri "Gem spillet & skip natten" (kun vist om aftenen/natten) |
 | **M** | Lyd til/fra |
@@ -54,7 +55,35 @@ Spillet gemmer automatisk i browserens `localStorage` (nøgle `nyc-biz-3d-v1`) �
 
 ### 💰 Sådan tjener du penge
 
-- **Manuelt arbejde:** Gå hen til den gyldne ring og tryk **E** (eller stå bag lemonadeboden og sælg til kunden ved disken). Én aktion giver ca. 30 spilminutters omsætning (× din salgsbonus).
+- **Manuelt arbejde i de andre virksomheder:** Gå hen til den gyldne ring og tryk **E**. Én aktion giver ca. 30 spilminutters omsætning (× din salgsbonus).
+- **🍋 Lemonadeboden – lav din egen lemonade:** Her sælger du ikke længere bare med ét tryk. Hylden bag boden er dit lager af kasser; du tager selv kasser og varer med **venstre museklik**, blender lemonade og hælder op i glas – og sælger først glasset med **E**, når en kunde står ved disken (se afsnittet nedenfor). Salget giver den normale manuelle pris + bonus fra de bonusvarer, du kom i blenderen.
+
+---
+
+## 🍋 Lemonadeboden – fysisk lager, blender og glas
+
+**Hylden bag boden ER dit lager.** Her står dine varer som rigtige 3D-kasser, og antallet af kasser følger lagerbeholdningen:
+
+| Vare | Stk. pr. kasse |
+|---|---|
+| 🍋 Citroner | **10** |
+| 💧 Vand | **6** |
+| 🥤 Glas (plastikkopper) | **8** |
+| ⭐ Bonusvarer (Mynte, Jordbær, Lime, Honning, Ingefær, Appelsin) | **8** (kun synlige på hylden, når du har dem) |
+
+- Har du fx 25 citroner, står der 2 fulde kasser + 1 kasse med 5 på hylden. Hylden har 24 pladser (3 niveauer × 8).
+- **Leveringsfyren:** Når du bestiller varer til lemonadeboden i telefonen (📦 Lager → Bestil), kører lastbilen til fortovet ud for boden. Leveringsmedarbejderen løfter kasserne, går bag om boden hen til lagerhylden og **sætter kasserne op på hylden én ad gangen** – lagerbeholdningen stiger, i takt med at kasserne lander på hylden. Derefter går han tilbage til bilen, som kører.
+- **Venstre museklik** bruges til alt det fysiske (prompten i midten af skærmen viser hele tiden, hvad et klik gør, med 🖱️):
+  1. **Tag en kasse** fra hylden → den ligger i hænderne. **Klik igen** for at sætte den ned på disken (3 faste pladser), på fortovet – eller tilbage på hylden (så lægges indholdet tilbage på lageret).
+  2. **Åbn kassen** → **tag en vare** (citron, vandflaske, glas eller bonusvare). Kassen bliver mere og mere tom og forsvinder, når den er tom.
+  3. **Glas på bakken:** Tag et glas fra en glaskasse og sæt det på **glasbakken** ved blenderen (4 pladser). Klik på et tomt glas for at tage det op igen.
+  4. **Blenderen:** Læg **1 citron + 1 vand** i blenderen – og gerne **bonusvarer** oveni (højst 1 af hver; hver bonusvare lægger sit bonusbeløb til salget og giver en farve til lemonaden).
+  5. **Blend:** Klik på blenderen → kniven kører, kanden ryster i ca. 2 sek., og væsken skifter til lemonade (gul, tonet af bonusvarerne).
+  6. **Hæld op i glas:** Klik på blenderen → kanden vipper og hælder lemonade ned i det næste tomme glas på bakken (1 kande = 1 glas).
+  7. **Sælg med E:** Når et glas er fyldt, og en kunde står ved disken, sælger du glasset med **E**: du får den manuelle lemonadepris + bonus fra de bonusvarer, der blev blendet i glasset, og salget tæller som altid med til din **+2 % salgsbonus**. Uden færdige glas kan du ikke sælge.
+- **Råvarer:** Når du blander, trækkes 1 citron + 1 vand (+ bonusser) fra lageret; når glasset sælges, forsvinder glasset. Alt andet (kasser, varer i hænderne, blenderen og glassene) tæller stadig som dit lager i telefonen.
+- **Gemning:** Kasser, blender-indhold og glas gemmes i din gemning. En kasse/genstand, du holder på, når spillet gemmes, lægges tilbage på lageret næste gang; et blend, der blev afbrudt, er klar til at hælde op.
+- **Ansatte og automatisk indtjening** (Salgsmedarbejder/Produktionsmedarbejder og passiv drift) kører uændret ved siden af – det fysiske håndværk er din egen måde at tjene de manuelle lemonadepenge på.
 - **🍋 Salgsbonus:** Hvert lemonade, du **selv sælger**, øger **al din indkomst permanent med +2 %** (lægges sammen: 50 salg = +100 % = 2×). Gælder salg, automatisk omsætning, bonusvarer og manuelt arbejde.
 - **Ansatte:** Når en virksomhed har ansatte, producerer den automatisk i åbningstiden (kapacitet efter bemanding). Uden ansatte er der en lille passiv drift (15 %).
 - **Tid:** 1 spildag = 20 min, 1 spiltime = 50 sek. Ved hver timeafregning føres omsætning − vareforbrug − faste udgifter på kontoen.

@@ -1489,7 +1489,7 @@ function buildLemonadeStand() {
   topSign.rotation.y = Math.PI; g.add(topSign); g.add(box(2.56, 0.5, 0.06, woodD, 0, 2.64, 10.34));
 
   // ---- big yellow & white parasol at the side of the stand (shades the queue side) ----
-  const PX = 2.35, PZ = 11.15;
+  const PX = 2.62, PZ = 11.15;
   const pole = cyl(0.045, 0.055, 3.3, M('#e8e8e8', { metalness: 0.5, roughness: 0.4 }), PX, 1.65, PZ, 10); g.add(pole);
   addCollider(SX + PX - 0.14, SX + PX + 0.14, PZ - 0.14, PZ + 0.14, { tag: 'stand', small: true });
   g.add(cyl(0.3, 0.34, 0.1, M('#6b7280', { roughness: 0.6 }), PX, 0.05, PZ, 14));
@@ -1501,56 +1501,72 @@ function buildLemonadeStand() {
   // ---- items on the counter (top y = 1.0 local) ----
   const top = 1.0;
   function onTop(o, x, z, ry) { o.position.x = x; o.position.z = z; if (ry) o.rotation.y = ry; g.add(o); return o; }
-  // blender
-  const bl = new T.Group(); bl.add(box(0.26, 0.32, 0.26, M('#2a2f3a', { roughness: 0.4, metalness: 0.4 }), 0, 0.16, 0)); bl.add(cyl(0.09, 0.075, 0.26, GLASS(), 0, 0.46, 0, 14)); bl.add(cyl(0.06, 0.06, 0.17, M('#ffe14d', { roughness: 0.3, transparent: true, opacity: 0.85 }), 0, 0.43, 0, 12)); bl.add(cyl(0.1, 0.1, 0.04, M('#111827'), 0, 0.6, 0, 14)); bl.add(box(0.06, 0.05, 0.03, M('#ffd23f'), 0.1, 0.2, 0.14));
-  onTop(bl, -1.02, 10.62, 0.2);
-  // cutting board + knife + lemon halves
-  g.add(box(0.56, 0.035, 0.36, M('#c49a6c', { roughness: 0.8 }), -0.5, top + 0.02, 10.62));
-  const knife = new T.Group(); knife.add(box(0.045, 0.2, 0.018, M('#d9dee6', { metalness: 0.9, roughness: 0.15 }), 0, 0, 0)); knife.add(box(0.045, 0.12, 0.025, M('#3a2a20', { roughness: 0.6 }), 0, 0.16, 0)); knife.rotation.x = -Math.PI / 2; knife.rotation.z = 0.5; knife.position.set(-0.42, top + 0.05, 10.62); g.add(knife);
-  for (let i = 0; i < 3; i++) { const half = sph(0.055, M('#ffe14d', { roughness: 0.6 }), -0.66 + i * 0.1, top + 0.08, 10.56 + (i % 2) * 0.1, 10); half.scale.set(0.12, 0.12, 0.06); g.add(half); }
-  // crate of lemons on counter
-  g.add(box(0.44, 0.14, 0.32, M('#b08a5a', { roughness: 0.85 }), 0.02, top + 0.07, 10.66));
-  for (let i = 0; i < 7; i++) { const lx = -0.15 + (i % 4) * 0.1, lz = 10.58 + Math.floor(i / 4) * 0.11 + (i % 2) * 0.03; const lr = (0.05 + (i % 2) * 0.01) * 2; const le = sph(0.05 + (i % 2) * 0.01, M('#ffe14d', { roughness: 0.55 }), lx, top + 0.16 + (i % 3) * 0.02, lz, 10); le.scale.set(lr * 1.12, lr * 0.95, lr * 0.95); g.add(le); }
-  // lemonade pitcher (glass + yellow liquid + handle)
-  g.add(cyl(0.11, 0.13, 0.34, GLASS(), 0.46, top + 0.17, 10.64, 16));
-  g.add(cyl(0.095, 0.115, 0.24, M('#ffe14d', { roughness: 0.25, transparent: true, opacity: 0.8 }), 0.46, top + 0.13, 10.64, 16));
-  const handle = new T.Mesh(new T.TorusGeometry(0.09, 0.022, 6, 12), M('#dbe7f0', { roughness: 0.3 })); handle.position.set(0.62, top + 0.17, 10.64); g.add(handle);
-  g.add(cyl(0.115, 0.115, 0.025, M('#e8eef5', { roughness: 0.3 }), 0.46, top + 0.35, 10.64, 16));
-  // plastic cups stack
-  for (let i = 0; i < 6; i++) g.add(cyl(0.045, 0.035, 0.11, M('#e6f4ff', { roughness: 0.2, transparent: true, opacity: 0.55 }), 0.82, top + 0.06 + i * 0.045, 10.58, 12));
-  // straws cup
-  g.add(cyl(0.055, 0.045, 0.13, M('#d9dee6', { roughness: 0.4, metalness: 0.3 }), 1.04, top + 0.065, 10.62, 12));
-  for (let i = 0; i < 5; i++) { const st = cyl(0.008, 0.008, 0.24, M(['#e63946', '#38bdf8', '#4ade80', '#f59e0b', '#c084fc'][i], { roughness: 0.6 }), 1.04 + (i - 2) * 0.015, top + 0.17, 10.62 + (i % 2) * 0.02, 6, false); st.rotation.z = (i - 2) * 0.12; g.add(st); }
-  // napkin holder
-  g.add(box(0.2, 0.13, 0.14, steel, -0.16, top + 0.065, 10.95)); g.add(box(0.16, 0.05, 0.1, white, -0.16, top + 0.16, 10.95));
-  // cash box
-  const cash = new T.Group(); cash.add(box(0.42, 0.14, 0.3, M('#2a2f3a', { roughness: 0.5, metalness: 0.3 }), 0, 0.07, 0)); cash.add(box(0.38, 0.03, 0.26, M('#1f242c'), 0, 0.145, 0));
-  for (let i = 0; i < 4; i++) cash.add(box(0.07, 0.02, 0.2, M(['#4ade80', '#38bdf8', '#ffd23f', '#ff6b8a'][i], { roughness: 0.7 }), -0.14 + i * 0.09, 0.17, 0));
-  onTop(cash, 0.62, 10.94, -0.1);
-  // water jug (big blue jug) on side table behind
-  g.add(box(0.5, 0.72, 0.5, woodD, -1.62, 0.36, 11.6)); addCollider(SX - 1.88, SX - 1.36, 11.35, 11.86, { tag: 'stand' });
-  g.add(box(0.56, 0.05, 0.56, M('#e8c890', { roughness: 0.6 }), -1.62, 0.745, 11.6));
-  g.add(cyl(0.19, 0.2, 0.52, M('#8fd3ff', { roughness: 0.15, transparent: true, opacity: 0.6 }), -1.62, 1.03, 11.6, 16));
-  g.add(cyl(0.07, 0.09, 0.1, M('#5fb8ef', { roughness: 0.3, transparent: true, opacity: 0.8 }), -1.62, 1.33, 11.6, 12));
 
-  // ---- storage: cooler + supply shelf + crate of extra lemons + small trash can ----
-  const cooler = new T.Group(); cooler.add(box(0.85, 0.55, 0.6, M('#e8eef5', { roughness: 0.45 }), 0, 0.275, 0)); cooler.add(box(0.88, 0.08, 0.63, M('#2da0d8', { roughness: 0.5 }), 0, 0.58, 0)); cooler.add(box(0.6, 0.03, 0.05, M('#d9dee6', { metalness: 0.7 }), 0, 0.5, 0.32));
-  cooler.position.set(-1.72, 0, 12.35); g.add(cooler); addCollider(SX - 2.16, SX - 1.28, 12.04, 12.66, { tag: 'stand' });
-  // supply shelf against the wall behind
-  const shelf = mkShelf(1.5, 1.85, 0.45, 4, ['#e6f4ff', '#ffe14d', '#ffd23f', '#ffffff', '#d9dee6'], { frame: '#8a6a45', fill: 0.75, itemW: 0.2 });
-  shelf.position.set(0.95, 0, 12.68); g.add(shelf); addCollider(SX + 0.18, SX + 1.72, 12.44, 12.92, { tag: 'stand' });
-  // extra lemons crate on floor behind
-  const crate = new T.Group(); crate.add(box(0.56, 0.36, 0.42, M('#b08a5a', { roughness: 0.85 }), 0, 0.18, 0));
-  for (let i = 0; i < 12; i++) crate.add(sph(0.055, M('#ffe14d', { roughness: 0.55 }), -0.2 + (i % 4) * 0.13, 0.39 + Math.floor(i / 8) * 0.05, -0.12 + Math.floor((i % 8) / 4) * 0.15 + (i % 2) * 0.03, 8));
-  crate.position.set(-1.05, 0, 12.45); g.add(crate); addCollider(SX - 1.34, SX - 0.76, 12.23, 12.67, { tag: 'stand' });
+  // ===== BLENDER (interaktiv): motor + kande med låg, kniv, væske og ingredienser =====
+  const blRoot = new T.Group(); blRoot.position.set(-1.0, top, 10.62); g.add(blRoot);
+  const blDark = M('#232833', { roughness: 0.45, metalness: 0.4 }), blMid = M('#3a4150', { roughness: 0.5, metalness: 0.3 });
+  blRoot.add(box(0.26, 0.30, 0.23, blDark, 0, 0.155, 0, true, true));
+  blRoot.add(box(0.28, 0.035, 0.25, blMid, 0, 0.018, 0));
+  blRoot.add(box(0.27, 0.03, 0.24, blMid, 0, 0.31, 0));
+  for (const fx of [-0.07, 0.07]) { const k = cyl(0.024, 0.024, 0.02, M('#111827'), fx, 0.115, 0.118, 12); k.rotation.x = Math.PI / 2; blRoot.add(k); }
+  const blBtn = cyl(0.03, 0.03, 0.022, M('#ffd23f', { roughness: 0.4, emissive: '#ffb300', ei: 0.45 }), 0, 0.225, 0.118, 14); blBtn.rotation.x = Math.PI / 2; blRoot.add(blBtn);
+  blRoot.add(box(0.12, 0.02, 0.004, M('#ffffff', { roughness: 0.5 }), 0, 0.175, 0.118));
+  const jug = new T.Group(); jug.position.set(0, 0.325, 0); blRoot.add(jug);
+  jug.add(cyl(0.108, 0.088, 0.30, GLASS(), 0, 0.15, 0, 18, false));
+  jug.add(cyl(0.112, 0.112, 0.02, M('#e8eef5', { roughness: 0.3, metalness: 0.6 }), 0, 0.005, 0, 18));
+  const jugHandle = new T.Mesh(new T.TorusGeometry(0.075, 0.016, 6, 14), M('#c9d6e6', { roughness: 0.3, metalness: 0.4 })); jugHandle.position.set(0.125, 0.16, 0); jug.add(jugHandle);
+  const blade = new T.Group(); blade.position.y = 0.03; jug.add(blade);
+  blade.add(box(0.16, 0.01, 0.03, steel, 0, 0, 0)); blade.add(box(0.03, 0.01, 0.16, steel, 0, 0, 0));
+  const liquidMat = new T.MeshStandardMaterial({ color: '#ffe14d', roughness: 0.25, metalness: 0.05, transparent: true, opacity: 0.86, depthWrite: false });
+  const liquid = cyl(0.086, 0.074, 1, liquidMat, 0, 0.06, 0, 16, false); liquid.visible = false; jug.add(liquid);
+  const pieces = new T.Group(); jug.add(pieces);
+  const lid = new T.Group(); lid.position.set(0, 0.295, -0.10); jug.add(lid);
+  lid.add(cyl(0.112, 0.106, 0.035, M('#1b1f27', { roughness: 0.4 }), 0, 0.0, 0.10, 18));
+  lid.add(cyl(0.03, 0.03, 0.022, blMid, 0, 0.028, 0.10, 12));
+  const streamMat = new T.MeshStandardMaterial({ color: '#ffe14d', roughness: 0.3, emissive: '#ffcf40', emissiveIntensity: 0.25 });
+  const stream = cyl(0.014, 0.011, 1, streamMat, 0, 0, 0, 8, false); stream.visible = false; g.add(stream);
+
+  // ===== GLASBAKKE (4 pladser) ved siden af blenderen =====
+  const trayGrp = new T.Group(); trayGrp.position.set(-0.42, top, 10.66); g.add(trayGrp);
+  trayGrp.add(box(0.72, 0.024, 0.26, wood, 0, 0.012, 0, true, true));
+  trayGrp.add(box(0.72, 0.035, 0.02, woodD, 0, 0.03, -0.12)); trayGrp.add(box(0.72, 0.035, 0.02, woodD, 0, 0.03, 0.12));
+  for (const tx of [-0.36, 0.36]) trayGrp.add(box(0.02, 0.035, 0.26, woodD, tx, 0.03, 0));
+  const traySpots = [0, 1, 2, 3].map((i) => { const lx = -0.24 + i * 0.16; trayGrp.add(cyl(0.052, 0.052, 0.008, M('#e8d7a8', { roughness: 0.9 }), lx, 0.028, 0, 16, false)); return { x: SX - 0.42 + lx, y: groundY + top + 0.032, z: 10.66 }; });
+
+  // ===== TRE FASTE KASSEPLADSER PÅ DISKEN (til kasser, der arbejdes ved) =====
+  const prepSlots = [0.24, 0.64, 1.04].map((lx) => ({ x: SX + lx, y: groundY + top + 0.012, z: 10.70 }));
+
+  // servietter, pengeskrin og sugerør bagerst på disken
+  g.add(box(0.18, 0.11, 0.12, steel, -0.40, top + 0.055, 11.06)); g.add(box(0.15, 0.045, 0.09, white, -0.40, top + 0.135, 11.06));
+  const cash = new T.Group(); cash.add(box(0.34, 0.12, 0.22, M('#2a2f3a', { roughness: 0.5, metalness: 0.3 }), 0, 0.06, 0)); cash.add(box(0.30, 0.03, 0.18, M('#1f242c'), 0, 0.125, 0));
+  for (let i = 0; i < 4; i++) cash.add(box(0.055, 0.02, 0.15, M(['#4ade80', '#38bdf8', '#ffd23f', '#ff6b8a'][i], { roughness: 0.7 }), -0.105 + i * 0.07, 0.15, 0));
+  onTop(cash, 0.64, 11.04, -0.08);
+  g.add(cyl(0.05, 0.042, 0.12, M('#d9dee6', { roughness: 0.4, metalness: 0.3 }), -1.24, top + 0.06, 10.98, 12));
+  for (let i = 0; i < 4; i++) { const st = cyl(0.008, 0.008, 0.22, M(['#e63946', '#38bdf8', '#4ade80', '#f59e0b'][i], { roughness: 0.6 }), -1.24 + (i - 1.5) * 0.014, top + 0.16, 10.98 + (i % 2) * 0.02, 6, false); st.rotation.z = (i - 1.5) * 0.12; g.add(st); }
+
+  // ===== LAGERHYLDE BAG BODEN (hylden ER lageret: 3 niveauer × 8 pladser = 24 kasser) =====
+  const shelfGrp = new T.Group(); g.add(shelfGrp);
+  const shWood = M('#9a744a', { roughness: 0.85 }), shDark = M('#6b4a2a', { roughness: 0.85 });
+  const SH_Z = 12.62, SH_W = 3.08, SH_D = 0.38, SH_LEVELS = [0.20, 0.78, 1.36], SH_COLS = 8, SH_PITCH = 0.375;
+  for (const ux of [-1.53, 1.53]) for (const uz of [SH_Z - 0.17, SH_Z + 0.17]) shelfGrp.add(box(0.05, 1.72, 0.05, shDark, ux, 0.86, uz, true, true));
+  for (const by of SH_LEVELS) shelfGrp.add(box(SH_W, 0.04, SH_D, shWood, 0, by, SH_Z, true, true));
+  shelfGrp.add(box(SH_W - 0.1, 0.035, 0.03, shDark, 0, 1.68, SH_Z + 0.17));
+  for (const ux of [-1.53, 1.53]) shelfGrp.add(box(0.05, 0.05, SH_D, shDark, ux, 0.04, SH_Z));
+  shelfGrp.add(box(1.28, 0.26, 0.03, M('#101827', { roughness: 0.5 }), 0, 1.84, SH_Z - 0.18));
+  const shTex = textTexture('LAGER', { w: 512, h: 104, bg: '#101827', fg: '#ffcf5c', size: 62, icon: '📦', border: '#ffcf5c' });
+  const shSign = planeMesh(1.22, 0.22, MB('#ffffff', { map: shTex }), 0, 1.84, SH_Z - 0.197); shSign.rotation.y = Math.PI; shelfGrp.add(shSign);
+  addCollider(SX - 1.60, SX + 1.60, SH_Z - 0.22, SH_Z + 0.22, { tag: 'stand' });
+  const shelfSlots = [];
+  for (let lvl = 0; lvl < 3; lvl++) for (let col = 0; col < SH_COLS; col++) shelfSlots.push({ lvl, col, x: SX - SH_PITCH * (SH_COLS - 1) / 2 + col * SH_PITCH, y: groundY + SH_LEVELS[lvl] + 0.02, z: SH_Z });
+
   // menu A-board in front
   const menu = new T.Group();
   const mtex = canvasTexture(256, 384, (x, w, h) => { x.fillStyle = '#1c2a24'; x.fillRect(0, 0, w, h); x.strokeStyle = '#b08a5a'; x.lineWidth = 12; x.strokeRect(6, 6, w - 12, h - 12); x.textAlign = 'center'; x.fillStyle = '#ffd23f'; x.font = '900 40px system-ui'; x.fillText('MENU', w / 2, 58); x.fillStyle = '#fff3d6'; x.font = '800 26px system-ui'; const lines = ['🍋 Klassisk $3', '🍋 Stor $4', '🍋 Iskold $5', '🍋 Med is $5', '', 'Friskpresset', 'hele dagen!']; lines.forEach((t, i) => x.fillText(t, w / 2, 110 + i * 38)); });
   const board = new T.Mesh(new T.BoxGeometry(0.62, 0.92, 0.04), [M('#b08a5a'), M('#b08a5a'), M('#b08a5a'), M('#b08a5a'), MB('#ffffff', { map: mtex }), M('#b08a5a')]);
   board.position.y = 0.72; board.rotation.x = -0.14; menu.add(board); menu.add(box(0.6, 0.04, 0.4, M('#b08a5a'), 0, 0.02, 0.06)); menu.add(box(0.04, 0.5, 0.04, M('#8a6a45'), -0.26, 0.28, -0.12)); menu.add(box(0.04, 0.5, 0.04, M('#8a6a45'), 0.26, 0.28, -0.12));
   menu.position.set(SX + 2.35, 0, 9.55); menu.rotation.y = -0.5; g.add(menu); addCollider(SX + 2.05, SX + 2.65, 9.25, 9.85, { tag: 'stand' });
-  // small trash can next to stand
-  const bin = mkTrashCan('#cfd6de'); bin.position.set(SX + 1.95, 0, 10.95); g.add(bin); addCollider(SX + 1.72, SX + 2.18, 10.72, 11.18, { tag: 'stand' });
+  // small trash can beside the shelf (out of the walkway behind the stand)
+  const bin = mkTrashCan('#cfd6de'); bin.position.set(SX + 1.98, 0, 12.52); g.add(bin); addCollider(SX + 1.75, SX + 2.21, 12.29, 12.75, { tag: 'stand' });
   // string lights at night along canopy front
   const bulbs = [];
   for (let i = 0; i < 9; i++) { const b = sph(0.045, MB('#fff1b8'), -1.45 + i * 0.3625, 2.2 - Math.sin((i / 8) * Math.PI) * 0.12, 10.0, 8); g.add(b); bulbs.push(b); }
@@ -1561,6 +1577,8 @@ function buildLemonadeStand() {
     spawnLeft: { x: SX - 13.5, z: 8.75 }, spawnRight: { x: SX + 14.5, z: 8.75 },
     sellerSpot: { x: SX + 0.78, z: 11.72, rot: 0 }, makerPoints: [{ x: SX - 1.15, z: 11.9, rot: 170 }, { x: SX - 0.72, z: 11.82, rot: 0 }],
     cleanerPoints: [{ x: SX - 2.6, z: 10.7 }, { x: SX - 2.9, z: 9.35 }, { x: SX + 2.05, z: 9.25 }, { x: SX + 2.9, z: 10.5 }],
+    blender: { root: blRoot, jug, lid, blade, liquid, liquidMat, pieces, stream, streamMat, x: SX - 1.0, y: groundY + top, z: 10.62, localX: -1.0, localZ: 10.62 },
+    traySpots: traySpots, prepSlots: prepSlots, shelfSlots: shelfSlots,
     bulbs: bulbs
   };
 }

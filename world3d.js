@@ -752,7 +752,7 @@ function buildPedestrians() {
   }
   // static people (bus stop, subway, shop fronts, benches area)
   W3D.statics = [];
-  const spots = [[-28.8, 11.85, 0.4], [-27.6, 11.85, -0.3], [21.9, -10.1, Math.PI], [22.9, -10.2, Math.PI * 0.9], [-47.2, 11.4, 1.2], [-9.2, 12.1, Math.PI * 0.9], [51.0, 12.1, 0.2], [17.2, -12.0, 0.3], [59.4, -12.0, -0.4]];
+  const spots = [[-28.8, 11.85, 0.4], [-27.6, 11.85, -0.3], [21.9, -10.1, Math.PI], [22.9, -10.2, Math.PI * 0.9], [-51.7, 9.35, 0.6], [-9.2, 12.1, Math.PI * 0.9], [51.0, 12.1, 0.2], [17.2, -12.0, 0.3], [59.4, -12.0, -0.4]];
   for (const [x, z, ry] of spots) { const p = makePerson(randomLook()); p.group.position.set(x, GROUND, z); p.group.rotation.y = ry; scene.add(p.group); W3D.statics.push({ p, phase: Math.random() * 6.28 }); }
 }
 
@@ -773,7 +773,15 @@ W3D.updatePeds = function (dt, t, ctx) {
 
 /* ============================== LEMONADE RUNTIME ====================== */
 W3D.initLemonade = function () {
-  W3D.lemonade = { customers: [], seller: null, maker: null, sigSeller: false, sigMaker: false, spawnTimer: 0.5, autoTimer: 0 };
+  const old = W3D.lemonade;
+  if (old) {
+    for (const c of old.customers || []) if (c.p && c.p.group && c.p.group.parent) scene.remove(c.p.group);
+    if (old.seller && old.seller.group && old.seller.group.parent) scene.remove(old.seller.group);
+    if (old.maker && old.maker.p && old.maker.p.group && old.maker.p.group.parent) scene.remove(old.maker.p.group);
+    if (old.cleaner && old.cleaner.p && old.cleaner.p.group && old.cleaner.p.group.parent) scene.remove(old.cleaner.p.group);
+  }
+  W3D.lemonade = { customers: [], seller: null, maker: null, cleaner: null, sigSeller: false, sigMaker: false, sigCleaner: false, spawnTimer: 0.5, autoTimer: 0 };
+  W3D.resetKit();
 };
 W3D.spawnLemonadeCustomer = function () {
   const st = W3D.stand; const L = W3D.lemonade;
@@ -1337,7 +1345,7 @@ W3D.startDelivery = function (bizId, order) {
   const startX = info.curbsideX - dir * 34;
   truck.position.set(startX, 0, laneZ); scene.add(truck);
   const total = order.qty <= 25 ? 2 : order.qty <= 60 ? 3 : 4;
-  const d = { bizId, order, info, dir, laneZ, truck, x: startX, stopX: info.bayX + dir * 0.4, phase: 'drive', total, boxes: [], worker: null, carried: 0, nextBox: 0, wait: 0.5, age: 0, done: false };
+  const d = { bizId, order, info, dir, laneZ, truck, x: startX, stopX: info.bayX + dir * 0.4, phase: 'drive', total, boxes: [], worker: null, carried: 0, nextBox: 0, wait: 0.5, age: 0, done: false, lemon: bizId === 'lemonade' && info === LEMON_BAY, lk: null };
   W3D.deliveries.push(d);
   if (W3D.hooks.horn && Math.random() < 0.5) W3D.hooks.horn(0.5);
 };
@@ -1363,6 +1371,62 @@ function spawnDeliveryBoxes(d) {
   d.worker.group.rotation.y = side === 'south' ? 0 : Math.PI; scene.add(d.worker.group);
   d.worker.carrying = false; d.nextBox = 0;
 }
+// ---- Lemonadebod: leveringsfyren bærer hver kasse hen til lagerhylden bag boden og sætter den op ----
+function spawnLemonDelivery(d) {
+  const info = d.info; const st = W3D.stand;
+  const itemId = d.order.itemId; const item = DATA3D.byId.lemonade.items.find((it) => it.id === itemId) || DATA3D.byId.lemonade.items[0];
+  const per = item.crateUnits || 8; const qty = Math.max(1, Math.round(d.order.qty || 1));
+  const trips = Math.max(1, Math.min(5, Math.ceil(qty / per)));
+  const parts = []; let rest = qty; for (let k = 0; k < trips; k++) { const n = k === trips - 1 ? rest : Math.ceil(rest / (trips - k)); parts.push(Math.max(1, n)); rest -= n; }
+  d.total = trips; d.boxes = [];
+  const kindId = item.id;
+  for (let k = 0; k < trips; k++) {
+    const m = makeKitCrate(kindId, Math.min(per, parts[k]), { open: false });
+    m.group.position.set(info.curbsideX - 0.25 + (k % 2) * 0.55, GROUND, 8.3 + Math.floor(k / 2) * 0.42); m.group.rotation.y = (k % 2 ? -0.2 : 0.15); scene.add(m.group);
+    d.boxes.push({ mesh: m.group });
+  }
+  d.worker = makePerson({ shirt: '#f59e0b', pants: '#1f2937', hat: 'hardhat', hatColor: '#ffcf5c', accent: '#ffffff', hairLong: Math.random() < 0.4, scale: 1.0 });
+  d.worker.group.position.set(info.curbsideX + 0.5, GROUND, 9.3); d.worker.group.rotation.y = Math.PI; scene.add(d.worker.group);
+  d.worker.carrying = false;
+  d.lk = { idx: 0, stage: 'toBox', wait: 0, parts, itemId: kindId, per, carry: null, way: 0, shelfX: st.x };
+}
+function updateLemonDelivery(d, dt, t) {
+  const w = d.worker; const lk = d.lk; if (!w || !lk) return;
+  const g = w.group; const info = d.info; const st = W3D.stand;
+  const doneAll = () => { if (lk.carry) { g.remove(lk.carry); lk.carry = null; } d.phase = 'leave'; d.wait = 0.9; if (!d.done) { d.done = true; if (W3D.hooks.onDeliveryComplete) W3D.hooks.onDeliveryComplete(d.bizId, d.order.id); } };
+  if (lk.stage === 'toBox' || lk.stage === 'toShelf') {
+    let tg = null, sp = 1.95;
+    if (lk.stage === 'toBox') { const bx = d.boxes[lk.idx]; if (bx) tg = { x: bx.mesh.position.x, z: bx.mesh.position.z + 0.05 }; }
+    else { const wps = [{ x: info.curbsideX + 0.15, z: 9.95 }, { x: info.curbsideX + 0.25, z: 11.85 }, { x: lk.shelfX, z: 12.02 }]; tg = wps[lk.way] || null; }
+    if (!tg) { doneAll(); return; }
+    const dx = tg.x - g.position.x, dz = tg.z - g.position.z, dd = Math.hypot(dx, dz);
+    if (dd > 0.28) {
+      g.position.x += dx / dd * sp * dt; g.position.z += dz / dd * sp * dt; g.position.y = groundHeightAt(g.position.x, g.position.z);
+      g.rotation.y = Math.atan2(dx, dz); posePerson(w, dt, sp, w.carrying ? 'carry' : 'stand', t);
+    } else if (lk.stage === 'toBox') {
+      const bx = d.boxes[lk.idx]; bx.mesh.visible = false; w.carrying = true;
+      const cr = makeKitCrate(lk.itemId, Math.min(lk.per, lk.parts[lk.idx]), { open: false }); cr.group.rotation.y = Math.PI;
+      const wrap = new T.Group(); wrap.add(cr.group); wrap.position.set(0, 0.92, 0.30); g.add(wrap); lk.carry = wrap;
+      posePerson(w, dt, 0, 'carry', t);
+      const v = W3D.hooks.kitView ? W3D.hooks.kitView() : null;
+      const count = v && v.shelf ? v.shelf.length : 0; const slot = st.shelfSlots[Math.min(st.shelfSlots.length - 1, count)];
+      lk.shelfX = slot ? slot.x : st.x + 1.3;
+      lk.stage = 'toShelf'; lk.way = 0;
+    } else {
+      lk.way++;
+      if (lk.way >= 3) {
+        lk.stage = 'place'; lk.wait = 0.5; posePerson(w, dt, 0, 'lift', t); g.rotation.y = Math.PI;
+        const units = lk.parts[lk.idx];
+        if (W3D.hooks.lemonadeDeliveryCrate) W3D.hooks.lemonadeDeliveryCrate(d.order.id, units);
+        if (lk.carry) { g.remove(lk.carry); lk.carry = null; }
+        w.carrying = false;
+      }
+    }
+  } else if (lk.stage === 'place') {
+    lk.wait -= dt; posePerson(w, dt, 0, 'lift', t);
+    if (lk.wait <= 0) { lk.idx++; if (lk.idx >= lk.parts.length) doneAll(); else lk.stage = 'toBox'; }
+  }
+}
 function updateDeliveries(dt, t) {
   if (!W3D.deliveries || !W3D.deliveries.length) return;
   for (let i = W3D.deliveries.length - 1; i >= 0; i--) {
@@ -1372,9 +1436,10 @@ function updateDeliveries(dt, t) {
       const dist = Math.abs(d.stopX - d.x);
       const sp = Math.min(8.5, Math.max(0.8, dist * 1.4));
       d.x += d.dir * Math.min(dist, sp * dt); d.truck.position.x = d.x;
-      if (dist < 0.25) { d.phase = 'unload'; d.x = d.stopX; d.truck.position.x = d.stopX; spawnDeliveryBoxes(d); }
+      if (dist < 0.25) { d.phase = 'unload'; d.x = d.stopX; d.truck.position.x = d.stopX; if (d.lemon) spawnLemonDelivery(d); else spawnDeliveryBoxes(d); }
     } else if (d.phase === 'unload') {
-      if (d.worker) {
+      if (d.lemon) { updateLemonDelivery(d, dt, t); }
+      else if (d.worker) {
         const w = d.worker; const g = w.group;
         const tgt = w.carrying ? { x: d.info.dropX, z: d.info.dropZ } : (d.nextBox < d.boxes.length ? { x: d.boxes[d.nextBox].mesh.position.x, z: d.boxes[d.nextBox].mesh.position.z } : null);
         if (tgt) {
@@ -1400,7 +1465,12 @@ function updateDeliveries(dt, t) {
       }
     } else if (d.phase === 'leave') {
       d.wait -= dt;
-      if (d.worker) { d.worker.group.position.z += (side === 'south' ? 1 : -1) * 0.9 * dt; posePerson(d.worker, dt, 0.9, 'stand', t); }
+      if (d.worker) {
+        if (d.lemon) {
+          const wg = d.worker.group; const tx = d.info.curbsideX + 0.5, tz = 9.3; const dx = tx - wg.position.x, dz = tz - wg.position.z, dd = Math.hypot(dx, dz);
+          if (dd > 0.15) { wg.position.x += dx / dd * 2.0 * dt; wg.position.z += dz / dd * 2.0 * dt; wg.position.y = groundHeightAt(wg.position.x, wg.position.z); wg.rotation.y = Math.atan2(dx, dz); posePerson(d.worker, dt, 2.0, 'stand', t); }
+        } else { d.worker.group.position.z += (side === 'south' ? 1 : -1) * 0.9 * dt; posePerson(d.worker, dt, 0.9, 'stand', t); }
+      }
       if (d.wait <= 0) { d.x += d.dir * 7 * dt; d.truck.position.x = d.x; }
       if (d.wait < -3.2 || d.age > 120) {
         if (d.truck.parent) scene.remove(d.truck);
@@ -1511,6 +1581,258 @@ W3D.updateCarwash = function (dt, t, ctx) {
   }
 };
 
+/* ============================== LEMONADE KIT ========================== */
+// Fysisk lager/hylde, kasser, blender og glas bag lemonadeboden.
+// Tilstanden ligger i GAME.state.kit (game3d.js); her bygges og animeres 3D-delene.
+const KIT_ITEM_COL = { i0: '#ffd23f', i1: '#38bdf8', i2: '#e6f4ff', i3: '#3fae5a', i4: '#e23d5a', i5: '#a4d43a', i6: '#e8a021', i7: '#d9b06a', i8: '#ff9a2e' };
+const KIT_CRATE_W = 0.36, KIT_CRATE_H = 0.24, KIT_CRATE_D = 0.30;
+const KIT_BLEND_SECONDS = 2.0, KIT_POUR_SECONDS = 1.1, KIT_POUR_TILT = 1.05;
+const KIT_LEMON_BASE = [255, 225, 77];
+const KIT_TINT = { i3: [110, 205, 110], i4: [255, 105, 135], i5: [190, 235, 80], i6: [255, 176, 46], i7: [240, 198, 110], i8: [255, 154, 46] };
+function kitLemonColor(bonuses, mix) {
+  let c = KIT_LEMON_BASE.slice(); const m = mix == null ? 0.42 : mix;
+  for (const b of (bonuses || [])) { const t = KIT_TINT[b]; if (!t) continue; c = c.map((v, k) => v + (t[k] - v) * m); }
+  return 'rgb(' + c.map((v) => Math.round(v)).join(',') + ')';
+}
+
+function makeKitItemMesh(itemId, scale) {
+  const s = scale || 1; const g = new T.Group();
+  if (itemId === 'i0') {
+    const le = sph(0.045 * s, M('#ffe14d', { roughness: 0.55 }), 0, 0, 0, 10); le.scale.set(0.112 * s, 0.09 * s, 0.09 * s); g.add(le);
+    g.add(box(0.022 * s, 0.012 * s, 0.02 * s, M('#6b8f2e', { roughness: 0.7 }), 0.048 * s, 0.026 * s, 0, false, false));
+  } else if (itemId === 'i1') {
+    g.add(cyl(0.035 * s, 0.04 * s, 0.17 * s, M('#8fd3ff', { roughness: 0.15, transparent: true, opacity: 0.72 }), 0, 0, 0, 12, false));
+    g.add(cyl(0.018 * s, 0.018 * s, 0.03 * s, M('#e8eef5', { roughness: 0.4 }), 0, 0.10 * s, 0, 10, false));
+    g.add(cyl(0.041 * s, 0.041 * s, 0.05 * s, M('#2f8fd6', { roughness: 0.6 }), 0, 0.012 * s, 0, 12, false));
+  } else if (itemId === 'i2') {
+    g.add(cyl(0.042 * s, 0.031 * s, 0.13 * s, GLASS(), 0, 0, 0, 14, false));
+    g.add(cyl(0.044 * s, 0.044 * s, 0.014 * s, M('#e6f4ff', { roughness: 0.3, transparent: true, opacity: 0.7 }), 0, 0.066 * s, 0, 14, false));
+  } else {
+    const col = KIT_ITEM_COL[itemId] || '#a78bfa';
+    g.add(sph(0.036 * s, M(col, { roughness: 0.5 }), 0, 0, 0, 10));
+    g.add(box(0.034 * s, 0.01 * s, 0.022 * s, M('#3fae5a', { roughness: 0.7 }), 0.022 * s, 0.036 * s, 0, false, false));
+  }
+  return g;
+}
+
+function makeKitCrate(itemId, units, opts) {
+  opts = opts || {};
+  const W = KIT_CRATE_W, H = KIT_CRATE_H, D = KIT_CRATE_D; // eslint-disable-line no-unused-vars
+  const grp = new T.Group();
+  const wm = M('#c98b4a', { roughness: 0.85 }), wd = M('#8a5a2c', { roughness: 0.85 });
+  grp.add(box(W, 0.03, D, wd, 0, 0.015, 0, true, true));
+  grp.add(box(W, 0.15, 0.022, wm, 0, 0.105, D / 2 - 0.011, true, false)); grp.add(box(W, 0.15, 0.022, wm, 0, 0.105, -D / 2 + 0.011, true, false));
+  grp.add(box(0.022, 0.15, D, wm, W / 2 - 0.011, 0.105, 0, true, false)); grp.add(box(0.022, 0.15, D, wm, -W / 2 + 0.011, 0.105, 0, true, false));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) grp.add(box(0.032, 0.17, 0.032, wd, sx * (W / 2 - 0.012), 0.1, sz * (D / 2 - 0.012), false, false));
+  grp.add(box(0.20, 0.052, 0.012, M(KIT_ITEM_COL[itemId] || '#ffd23f', { roughness: 0.6 }), 0, 0.115, D / 2 + 0.002, false, false));
+  const itemsGrp = new T.Group(); grp.add(itemsGrp);
+  const lidGrp = new T.Group(); lidGrp.position.set(0, 0.178, -D / 2 + 0.01); grp.add(lidGrp);
+  lidGrp.add(box(W + 0.012, 0.026, D + 0.012, wd, 0, 0.012, D / 2 - 0.01, true, false));
+  const entry = { group: grp, itemsGrp, lidGrp, itemId: null, units: -1, openTarget: 0, lidAngle: 0 };
+  fillKitCrate(entry, itemId, units, !!opts.open, true);
+  return entry;
+}
+
+function fillKitCrate(entry, itemId, units, open, instant) {
+  const size = (DATA3D.byId.lemonade.items.find((it) => it.id === itemId) || { crateUnits: 8 }).crateUnits || 8;
+  const vis = Math.max(0, Math.min(size, Math.round(units || 0)));
+  entry.openTarget = open ? 1 : 0;
+  if (entry.itemId === itemId && entry.units === vis) { if (instant) { entry.lidAngle = entry.openTarget; entry.lidGrp.rotation.x = -entry.lidAngle * 2.0; } return; }
+  entry.itemId = itemId; entry.units = vis;
+  while (entry.itemsGrp.children.length) entry.itemsGrp.remove(entry.itemsGrp.children[0]);
+  const cols = Math.min(5, size); const rows = Math.ceil(size / cols);
+  for (let k = 0; k < vis; k++) {
+    const r = Math.floor(k / cols), c = k % cols; const inRow = Math.min(cols, size - r * cols);
+    const x = (c - (inRow - 1) / 2) * (itemId === 'i1' ? 0.086 : 0.068);
+    const z = (r - (rows - 1) / 2) * 0.115;
+    const m = makeKitItemMesh(itemId, itemId === 'i0' ? 0.92 : itemId === 'i1' ? 0.80 : 0.88);
+    m.position.set(x, itemId === 'i1' ? 0.115 : 0.074 + (r % 2) * 0.008, z);
+    entry.itemsGrp.add(m);
+  }
+  if (instant) { entry.lidAngle = entry.openTarget; entry.lidGrp.rotation.x = -entry.lidAngle * 2.0; }
+}
+
+function makeKitGlass() {
+  const grp = new T.Group();
+  grp.add(cyl(0.042, 0.031, 0.13, GLASS(), 0, 0.065, 0, 14, false));
+  const rim = new T.Mesh(new T.TorusGeometry(0.042, 0.006, 6, 16), M('#e6f4ff', { roughness: 0.3, transparent: true, opacity: 0.7 })); rim.rotation.x = Math.PI / 2; rim.position.y = 0.13; grp.add(rim);
+  const liqMat = new T.MeshStandardMaterial({ color: '#ffe14d', roughness: 0.25, transparent: true, opacity: 0.9, depthWrite: false });
+  const liq = cyl(0.036, 0.027, 1, liqMat, 0, 0.075, 0, 14, false); liq.visible = false; grp.add(liq);
+  const deco = new T.Group(); grp.add(deco);
+  return { group: grp, liq, liqMat, deco };
+}
+function styleKitGlass(entry, cfg) {
+  entry.group.visible = !!cfg; if (!cfg) return;
+  const full = !!cfg.full;
+  entry.liq.visible = full; entry.liq.scale.y = 0.105; entry.liq.position.y = 0.022 + 0.105 / 2;
+  entry.liqMat.color.set(kitLemonColor(cfg.bonuses));
+  while (entry.deco.children.length) entry.deco.remove(entry.deco.children[0]);
+  entry.deco.visible = full;
+  if (full) {
+    const slice = cyl(0.03, 0.03, 0.012, M('#ffe14d', { roughness: 0.6 }), 0.032, 0.136, 0, 12, false); slice.rotation.z = -0.55; slice.rotation.y = 0.3; entry.deco.add(slice);
+    const straw = cyl(0.006, 0.006, 0.2, M('#e63946', { roughness: 0.6 }), 0.012, 0.165, 0, 8, false); straw.rotation.z = 0.2; entry.deco.add(straw);
+  }
+}
+
+W3D.kit = null;
+W3D.resetKit = function () {
+  const K = W3D.kit;
+  if (K && K.grp && K.grp.parent) scene.remove(K.grp);
+  W3D.kit = { grp: null, view: null, shelfSig: '', shelf: [], crates: new Map(), tray: [null, null, null, null], held: null, heldSig: '', blendT: 0, prevBlend: 'idle', pourT: 0, pourIdx: -1, lidT: 0, blenderSig: '', traySeen: [null, null, null, null] };
+};
+W3D.kitLidPop = function () { if (W3D.kit) W3D.kit.lidT = 0.6; };
+
+function rebuildBlenderPieces(b) {
+  const bl = W3D.stand.blender; if (!bl) return; const pg = bl.pieces;
+  while (pg.children.length) pg.remove(pg.children[0]);
+  let k = 0; const items = (b && b.items) || {};
+  for (const id in items) { const n = Math.min(2, Math.round(items[id] || 0)); for (let i = 0; i < n; i++) { const m = makeKitItemMesh(id, id === 'i0' ? 0.95 : 0.8); m.position.set(Math.cos(k * 1.9) * 0.045, 0.09 + (k % 3) * 0.05, Math.sin(k * 1.9) * 0.045); m.rotation.y = k * 1.3; pg.add(m); k++; } }
+}
+
+W3D.refreshKit = function () {
+  if (!W3D.kit) W3D.resetKit();
+  const K = W3D.kit; const st = W3D.stand; if (!st || !st.shelfSlots) return;
+  const v = W3D.hooks.kitView ? W3D.hooks.kitView() : null; K.view = v; if (!v) return;
+  if (!K.grp) { K.grp = new T.Group(); scene.add(K.grp); }
+  // ---- kasser på hylden (afledt af lageret) ----
+  const sig = v.shelf.map((c) => c.itemId + ':' + Math.round(c.units)).join(',');
+  if (sig !== K.shelfSig) {
+    K.shelfSig = sig;
+    for (const m of K.shelf) K.grp.remove(m.group);
+    K.shelf = [];
+    v.shelf.forEach((c, i) => { const slot = st.shelfSlots[i]; if (!slot) return; const m = makeKitCrate(c.itemId, c.units, { open: false }); m.group.position.set(slot.x, slot.y, slot.z); K.grp.add(m.group); K.shelf.push(m); });
+  }
+  // ---- løse kasser (på disk/gulv eller båret) ----
+  const ids = new Set();
+  for (const c of v.crates) {
+    ids.add(c.id); let e = K.crates.get(c.id);
+    if (!e) { e = makeKitCrate(c.itemId, c.units, { open: c.open }); K.grp.add(e.group); K.crates.set(c.id, e); }
+    else fillKitCrate(e, c.itemId, c.units, !!c.open);
+    if (!c.carried) { e.group.position.set(c.x, c.y, c.z); e.group.rotation.set(0, c.rotY || 0, 0); }
+  }
+  for (const [id, e] of Array.from(K.crates)) { if (!ids.has(id)) { K.grp.remove(e.group); K.crates.delete(id); } }
+  // ---- glas på bakken ----
+  for (let i = 0; i < 4; i++) {
+    const sp = st.traySpots[i]; let t = K.tray[i];
+    if (!t) { t = makeKitGlass(); t.group.position.set(sp.x, sp.y, sp.z); K.grp.add(t.group); K.tray[i] = t; }
+    styleKitGlass(t, v.tray[i]);
+  }
+  // ---- genstand i hånden (løs genstand; kasser bruger deres egen kasse-mesh) ----
+  const held = v.held; const hs = held ? (held.kind === 'crate' ? 'crate:' + held.id : 'item:' + held.itemId) : '';
+  if (hs !== K.heldSig) {
+    K.heldSig = hs;
+    if (K.held && K.held.parent) K.held.parent.remove(K.held);
+    K.held = null;
+    if (held && held.kind === 'item') { K.held = makeKitItemMesh(held.itemId, 1.55); K.grp.add(K.held); K.held.position.set(0, -50, 0); }
+  }
+  // ---- blender-ingredienser ----
+  const b = v.blender || { state: 'idle', items: {} };
+  const bsig = b.state + '|' + Object.keys(b.items || {}).sort().map((k) => k + ':' + Math.round(b.items[k] || 0)).join(',');
+  if (bsig !== K.blenderSig) { K.blenderSig = bsig; rebuildBlenderPieces(b); }
+  if (b.state === 'blending') { if (K.prevBlend !== 'blending') K.blendT = 0; } else { K.blendT = 0; }
+  K.prevBlend = b.state;
+  if (!v.pour) { K.pourT = 0; K.pourIdx = -1; }
+  else if (K.pourIdx !== v.pour.idx) { K.pourIdx = v.pour.idx; K.pourT = 0; }
+};
+
+W3D.updateKit = function (dt, t) {
+  const K = W3D.kit; if (!K) return;
+  const st = W3D.stand; const bl = st && st.blender; const v = K.view;
+  if (v && bl) {
+    const b = v.blender || { state: 'idle', items: {} }; const it = b.items || {};
+    const hasC = (it.i0 || 0) > 0, hasW = (it.i1 || 0) > 0;
+    const bonusList = []; for (const id of ['i3', 'i4', 'i5', 'i6', 'i7', 'i8']) if ((it[id] || 0) > 0) bonusList.push(id);
+    const mixed = b.state === 'ready' || b.state === 'blending';
+    let h = 0; if (mixed || (hasC && hasW)) h = 0.19; else if (hasW) h = 0.14; else if (hasC) h = 0.045;
+    if (hasW && !hasC && !mixed) bl.liquidMat.color.set('#cfeeff'); else bl.liquidMat.color.set(kitLemonColor(bonusList));
+    bl.liquid.visible = h > 0.01; if (h > 0.01) { bl.liquid.scale.y = h; bl.liquid.position.y = 0.035 + h / 2; }
+    bl.pieces.visible = (b.state === 'idle' || b.state === 'blending') && bl.pieces.children.length > 0;
+    K.lidT = Math.max(0, (K.lidT || 0) - dt);
+    const lidTgt = -(K.lidT > 0 ? 1 : 0) * 1.15; bl.lid.rotation.x += (lidTgt - bl.lid.rotation.x) * Math.min(1, dt * 12);
+    if (b.state === 'blending') {
+      K.blendT += dt; bl.blade.rotation.y += dt * 46; bl.pieces.rotation.y += dt * 16;
+      bl.jug.rotation.z = Math.sin(K.blendT * 43) * 0.035; bl.jug.position.x = Math.sin(K.blendT * 57) * 0.007; bl.jug.position.z = Math.sin(K.blendT * 61) * 0.005;
+      bl.stream.visible = false;
+      if (K.blendT >= KIT_BLEND_SECONDS) { K.blendT = 0; bl.jug.rotation.z = 0; bl.jug.position.x = 0; bl.jug.position.z = 0; bl.blade.rotation.y = 0; if (W3D.hooks.kitBlendDone) W3D.hooks.kitBlendDone(); }
+    } else if (v.pour) {
+      K.pourT += dt; const p = Math.min(1, K.pourT / KIT_POUR_SECONDS); const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      const tilt = -e * KIT_POUR_TILT; bl.jug.rotation.z = tilt; bl.blade.rotation.y = 0;
+      const gi = Math.min(3, Math.max(0, v.pour.idx | 0)); const sp = st.traySpots[gi];
+      const lx = sp.x - st.x, lz = sp.z;
+      const lip = { x: bl.localX + 0.09 + Math.sin(-tilt) * 0.29, y: 1.0 + 0.325 + Math.cos(tilt) * 0.29, z: bl.localZ };
+      const tgt = { x: lx, y: 1.0 + 0.02 + 0.125, z: lz };
+      bl.stream.visible = p > 0.3 && p < 0.9;
+      if (bl.stream.visible) {
+        const dx = tgt.x - lip.x, dy = tgt.y - lip.y, dz = tgt.z - lip.z; const len = Math.max(0.02, Math.hypot(dx, dy, dz));
+        bl.stream.position.set((lip.x + tgt.x) / 2, (lip.y + tgt.y) / 2, (lip.z + tgt.z) / 2); bl.stream.scale.set(1, len, 1);
+        bl.stream.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(dx / len, dy / len, dz / len));
+        bl.streamMat.color.set(kitLemonColor(bonusList));
+      }
+      const tg = K.tray[gi];
+      if (tg && v.tray[gi] && !v.tray[gi].full) {
+        const fillAmt = Math.max(0, Math.min(1, (p - 0.3) / 0.55)); tg.liq.scale.y = 0.105 * fillAmt; tg.liq.position.y = 0.022 + tg.liq.scale.y / 2; tg.liq.visible = fillAmt > 0.02;
+        if (tg.liq.visible) tg.liqMat.color.set(kitLemonColor(bonusList));
+      }
+      if (K.pourT >= KIT_POUR_SECONDS) { bl.jug.rotation.z = 0; bl.stream.visible = false; K.pourT = 0; K.pourIdx = -1; if (W3D.hooks.kitPourDone) W3D.hooks.kitPourDone(); }
+    } else {
+      bl.stream.visible = false;
+      if (b.state !== 'blending') { bl.jug.rotation.z += (0 - bl.jug.rotation.z) * Math.min(1, dt * 10); bl.jug.position.x = 0; bl.jug.position.z = 0; }
+    }
+  }
+  const animLid = (e) => { e.lidAngle += ((e.openTarget || 0) - e.lidAngle) * Math.min(1, dt * 10); e.lidGrp.rotation.x = -e.lidAngle * 2.0; };
+  for (const e of K.shelf) animLid(e);
+  for (const [, e] of K.crates) animLid(e);
+  if (!v || !camera) return;
+  // ---- båret kasse / genstand i hænderne ----
+  const yaw = camera.rotation.y, pitch = camera.rotation.x;
+  const fx = -Math.sin(yaw) * Math.cos(pitch), fy = Math.sin(pitch), fz = -Math.cos(yaw) * Math.cos(pitch);
+  const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+  const held = v.held;
+  if (held && held.kind === 'crate') {
+    const e = K.crates.get(held.id); if (e) { const bob = Math.sin(t * 9) * 0.008; e.group.position.set(camera.position.x + fx * 0.60, camera.position.y + fy * 0.60 - 0.50 + bob, camera.position.z + fz * 0.60); e.group.rotation.set(0.10, yaw + Math.PI, 0); }
+  } else if (held && held.kind === 'item' && K.held) {
+    const bob = Math.sin(t * 4.5) * 0.006; K.held.position.set(camera.position.x + fx * 0.48 + rx * 0.24, camera.position.y + fy * 0.48 - 0.27 + bob, camera.position.z + fz * 0.48 + rz * 0.24); K.held.rotation.set(0.15, yaw + 0.5 + Math.sin(t * 2.1) * 0.05, 0.1);
+  }
+};
+
+// Hvad peger spilleren på? Returnerer en "pick" (mål) til game3d's kitPrompt/kitAct.
+W3D.kitPick = function (cam, yaw, pitch) {
+  const K = W3D.kit; if (!K || !K.view) return null;
+  const v = K.view; const st = W3D.stand; if (!st || !st.blender) return null;
+  const cp = Math.cos(pitch);
+  const fx = -Math.sin(yaw) * cp, fy = Math.sin(pitch), fz = -Math.cos(yaw) * cp;
+  const held = v.held;
+  if (held && held.kind === 'crate') {
+    // skal kassen sættes ned? (sigteretning uden højde → 1,0 m frem)
+    const ax = cam.x - Math.sin(yaw) * 1.0, az = cam.z - Math.cos(yaw) * 1.0;
+    if (az > st.shelfSlots[0].z - 0.36 && az < 15.5 && Math.abs(ax - st.x) < 1.66) return { t: 'place', where: 'shelf' };
+    if (ax > st.x - 1.40 && ax < st.x + 1.40 && az > 10.30 && az < 11.20) {
+      let best = -1, bd = 9;
+      for (let i = 0; i < st.prepSlots.length; i++) { const s = st.prepSlots[i]; if (v.crates.some((c) => c.placed && Math.abs(c.x - s.x) < 0.16 && Math.abs(c.z - s.z) < 0.20)) continue; const d = Math.abs(s.x - ax) + Math.abs(s.z - az) * 0.4; if (d < bd) { bd = d; best = i; } }
+      if (best >= 0) { const s = st.prepSlots[best]; return { t: 'place', where: 'counter', x: s.x, y: s.y, z: s.z }; }
+      return { t: 'place', where: 'counterFull' };
+    }
+    if (ax > st.x - 5.0 && ax < st.x + 5.2 && az > 9.0 && az < st.shelfSlots[0].z - 0.36) {
+      if (v.crates.some((c) => c.placed && Math.hypot(c.x - ax, c.z - az) < 0.42)) return { t: 'place', where: 'blocked' };
+      return { t: 'place', where: 'floor', x: ax, y: GROUND, z: az };
+    }
+    return { t: 'place', where: 'none' };
+  }
+  const cands = [];
+  cands.push({ t: 'blender', x: st.blender.x, y: st.blender.y + 0.42, z: st.blender.z });
+  if (!held) for (let i = 0; i < 4; i++) { const g = v.tray[i]; if (g) { const sp = st.traySpots[i]; cands.push({ t: 'trayGlass', idx: i, x: sp.x, y: sp.y + 0.08, z: sp.z }); } }
+  if (held && held.kind === 'item' && held.itemId === 'i2') { const sp = st.traySpots[1]; cands.push({ t: 'trayPut', x: (st.traySpots[1].x + st.traySpots[2].x) / 2, y: sp.y + 0.06, z: sp.z }); }
+  for (const c of v.crates) { if (c.carried || !c.placed) continue; cands.push({ t: 'crate', id: c.id, x: c.x, y: c.y + 0.16, z: c.z }); }
+  v.shelf.forEach((c, i) => { const sl = st.shelfSlots[i]; if (sl) cands.push({ t: 'shelfCrate', itemId: c.itemId, units: c.units, slot: i, x: sl.x, y: sl.y + 0.12, z: sl.z }); });
+  let best = null, bs = 0.9;
+  for (const c of cands) {
+    const dx = c.x - cam.x, dy = c.y - cam.y, dz = c.z - cam.z; const d = Math.hypot(dx, dy, dz); if (d > 2.9 || d < 0.05) continue;
+    const dot = (dx * fx + dy * fy + dz * fz) / d; if (dot < 0.865) continue;
+    const sc = dot - d * 0.025; if (sc > bs) { bs = sc; best = c; }
+  }
+  return best;
+};
+
 /* ============================== WORLD UPDATE ========================== */
 W3D.update = function (dt, t, hm) {
   const ctx = W3D.ctx || { player: { x: 0, y: 0, z: 0 }, unlocked: false, owned: {}, open: {}, staff: {}, capacity: {} };
@@ -1518,6 +1840,7 @@ W3D.update = function (dt, t, hm) {
   W3D.updateTraffic(dt, t);
   W3D.updatePeds(dt, t, ctx);
   W3D.updateLemonade(dt, t, ctx);
+  W3D.updateKit(dt, t);
   W3D.updateInteriors(dt, t, ctx);
   W3D.updateCarwash(dt, t, ctx);
   updateDeliveries(dt, t);

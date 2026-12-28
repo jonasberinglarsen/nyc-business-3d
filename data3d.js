@@ -17,6 +17,8 @@
   const STOCK_UPGRADE_MAX = 4;           // maks. lageropgraderinger pr. virksomhed (+25 % kapacitet pr. niveau)
   const SLOT_BASE_PRICE = 500;           // medarbejder nr. 1 koster 500, nr. 2 koster 1.000, nr. 3 koster 1.500 …
   const EMPLOYEE_PROFIT_SHARE = 0.02;    // hver ansat får 2 % af virksomhedens daglige indtjening
+  // Fysisk lemonadebod: antal stk. pr. kasse for lemonadebodens 9 varer (Citroner, Vand, Plastikkopper, 6 bonusvarer)
+  const LEMON_CRATE_UNITS = [10, 6, 8, 8, 8, 8, 8, 8, 8];
 
   const dmap = (o) => Array.from({ length: 24 }, (_, h) => o[h] || 0);
 
@@ -330,6 +332,7 @@
         red: it.red != null ? it.red : (isBonus ? 2 : Math.max(3, Math.round(start * 0.15)))
       };
     });
+    if (def.id === 'lemonade') def.items.forEach((it, i) => { it.crateUnits = LEMON_CRATE_UNITS[i] || 8; });
     def.requiredItems = def.items.filter((it) => it.critical);
     def.bonusItems = def.items.filter((it) => it.bonus > 0);
     def.cogsRef = r2(def.items.reduce((a, it) => a + (it.critical ? it.cost * it.use : 0), 0)); // vareforbrug for faste varer pr. aktiv time ved kapacitet 1,0
@@ -451,7 +454,7 @@
   const DATA3D = {
     SECONDS_PER_GAME_HOUR, START_MINUTES, START_BANK, OFFLINE_CAP_HOURS, EMPLOYEE_UNLOCK_BIZ,
     MANUAL_DIVISOR, PASSIVE_MANUAL_FACTOR, STOCK_DELIVERY_MINUTES, STOCK_UPGRADE_MAX,
-    SLOT_BASE_PRICE, EMPLOYEE_PROFIT_SHARE,
+    SLOT_BASE_PRICE, EMPLOYEE_PROFIT_SHARE, LEMON_CRATE_UNITS,
     businesses, byId, MILESTONES,
     makeLedger, totalStaff, capacityOf, isOpenAt, hoursText, nextOpenHours, computeHour, computeAvg, manualValue, niceRound,
     openRange, shiftRange, stockCapacity, stockUpgradeCost, stockDefaults, stockCogsBase

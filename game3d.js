@@ -22,7 +22,7 @@ function freshState() {
     stock[b.id] = DATA3D.stockDefaults(b); todayRevenue[b.id] = 0;
   }
   return {
-    bank: DATA3D.START_BANK, totalMinutes: DATA3D.START_MINUTES, owned, staff, roster, stock, todayRevenue,
+    bank: DATA3D.START_BANK, totalMinutes: DATA3D.START_MINUTES, owned, staff, roster, stock, todayRevenue, kit: kitDef(),
     unlocked: false, won: false, muted: false, playTime: 0, manualClicks: 0, totalEarned: 0, lemonadeSales: 0,
     stats: { invPurchases: 0, cogsTotal: 0, ordersPlaced: 0, wagesPaid: 0, bonusIncome: 0 },
     milestones: {}, lastSeen: Date.now(), px: SPAWN.x, pz: SPAWN.z, yaw: SPAWN.yaw, pitch: SPAWN.pitch
@@ -33,7 +33,7 @@ const GAME = {
   app: 'biz', selected: null, savedAtBoot: false, awayInfo: null, forcePlay: false, lastHour: null, hourLedger: null, rainAllowed: true,
   empSeq: 1, orderSeq: 1, staffBiz: null, stockBiz: null, stockTab: 'supplies', stockStatus: {}, lastStockAlertAt: 0, simQuiet: false, stockVisAt: 0
 };
-let keys = {}, vel = { x: 0, z: 0 }, onGround = true, vy = 0, locked = false, currentInteract = null, currentTalk = null, textTimer = 0;
+let keys = {}, vel = { x: 0, z: 0 }, onGround = true, vy = 0, locked = false, currentInteract = null, currentTalk = null, currentKit = null, textTimer = 0;
 let lastStep = 0, workCd = {}, lastHornSnd = 0, ambientT = 0, startCamT = 0;
 
 /* ------------------------------ formatting ---------------------------- */
@@ -121,6 +121,25 @@ const sfx = {
   deny() { this.tone(170, 0.14, 'sawtooth', 0.03, 0, 120); },
   step(run) { this.noiseBurst(0.05, run ? 0.045 : 0.032, 240 + Math.random() * 120, 'lowpass', 0); },
   ui() { this.tone(620, 0.05, 'triangle', 0.035, 0, 760); },
+  crate(p) { const k = p || 1; this.noiseBurst(0.09, 0.07, 240 * k, 'lowpass', 0); this.tone(115 * k, 0.1, 'triangle', 0.055, 0, 62 * k); },
+  clink() { this.tone(1460, 0.06, 'triangle', 0.035, 0); this.tone(2180, 0.09, 'sine', 0.028, 0.03); },
+  pop() { this.tone(360, 0.07, 'triangle', 0.045, 0, 760); },
+  ding() { this.tone(1046, 0.16, 'triangle', 0.05, 0); this.tone(1568, 0.24, 'sine', 0.045, 0.1); },
+  blender(ms) {
+    if (!this.ctx || this.muted) return; const dur = Math.max(0.4, (ms || 2000) / 1000); const t0 = this.ctx.currentTime;
+    const o = this.ctx.createOscillator(), o2 = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = 'sawtooth'; o2.type = 'square';
+    o.frequency.setValueAtTime(62, t0); o.frequency.linearRampToValueAtTime(122, t0 + 0.22); o.frequency.setValueAtTime(122, t0 + dur - 0.25); o.frequency.linearRampToValueAtTime(58, t0 + dur);
+    o2.frequency.setValueAtTime(124, t0); o2.frequency.linearRampToValueAtTime(246, t0 + 0.22); o2.frequency.setValueAtTime(246, t0 + dur - 0.25); o2.frequency.linearRampToValueAtTime(116, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.055, t0 + 0.08); g.gain.setValueAtTime(0.055, t0 + dur - 0.16); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); o2.connect(g); g.connect(this.master); o.start(t0); o.stop(t0 + dur + 0.05); o2.start(t0); o2.stop(t0 + dur + 0.05);
+    this.noiseBurst(dur * 0.9, 0.04, 720, 'bandpass', 0.02);
+  },
+  pour(dur) {
+    if (!this.ctx || this.muted) return; const d = Math.max(0.3, dur || 1.1);
+    for (let i = 0; i < 6; i++) this.noiseBurst(0.13, 0.032, 430 + i * 46, 'bandpass', 0.12 + i * d / 8);
+    this.tone(300, d * 0.8, 'sine', 0.02, 0.2, 520);
+  },
   horn(vol) { const now = performance.now(); if (now - lastHornSnd < 900) return; lastHornSnd = now; const v = 0.028 * Math.max(0.25, Math.min(1, vol)); this.tone(415, 0.16, 'square', v, 0); this.tone(523, 0.16, 'square', v * 0.8, 0); this.tone(415, 0.22, 'square', v, 0.24); this.tone(523, 0.22, 'square', v * 0.8, 0.24); },
   ambHorn() { const f = 360 + Math.random() * 160; this.tone(f, 0.14, 'square', 0.018, 0); this.tone(f * 1.25, 0.14, 'square', 0.014, 0); this.tone(f, 0.2, 'square', 0.018, 0.2); this.tone(f * 1.25, 0.2, 'square', 0.014, 0.2); },
   clank() { this.tone(1180 + Math.random() * 500, 0.07, 'square', 0.02, 0); this.tone(420, 0.12, 'triangle', 0.03, 0.02, 300); },
@@ -334,10 +353,12 @@ function completeOrder(bizId, orderId, deliveredAt) {
   const S = GAME.state; const st = stockOf(bizId); const def = DATA3D.byId[bizId];
   const idx = st.orders.findIndex((o) => o.id === orderId); if (idx < 0) return null;
   const o = st.orders.splice(idx, 1)[0]; const it = def.items.find((i) => i.id === o.itemId);
-  st.items[o.itemId] = Math.min(stockCapacityOf(bizId), (st.items[o.itemId] || 0) + o.qty);
+  const addQty = Math.max(0, o.qty - (o.delivered || 0)); // lemonadebod: kasserne er allerede båret op på hylden undervejs
+  st.items[o.itemId] = Math.min(stockCapacityOf(bizId), (st.items[o.itemId] || 0) + addQty);
   st.history.unshift({ id: o.id, itemId: o.itemId, name: it ? it.name : '?', qty: o.qty, cost: o.cost, placedAt: o.placedAt, deliveredAt: deliveredAt != null ? deliveredAt : S.totalMinutes });
   if (st.history.length > 18) st.history.length = 18;
   if (typeof W3D !== 'undefined' && W3D.refreshStockVisual) W3D.refreshStockVisual(bizId);
+  if (bizId === 'lemonade' && typeof W3D !== 'undefined' && W3D.refreshKit) W3D.refreshKit();
   return o;
 }
 function checkLiveDeliveries() {
@@ -565,6 +586,8 @@ function accrueHour(hour, dHours, offlineSim) {
     S.stats.bonusIncome = (S.stats.bonusIncome || 0) + bonusIncome;
     addTodayRevenue(def.id, revPeriod);
   }
+  // lemonadeboden: hyldens kasser følger lageret (også når ansatte bruger varer automatisk)
+  if (S.owned.lemonade && typeof W3D !== 'undefined' && W3D.refreshKit) W3D.refreshKit();
 }
 function finishHourReport(boundaryMin) {
   const S = GAME.state; const L = GAME.hourLedger; let total = 0, rev = 0, cogs = 0;
@@ -757,8 +780,20 @@ function buildingAt(x, z, y) {
 
 /* ------------------------------ interaction --------------------------- */
 function updateInteraction(dt) {
-  const promptEl = $('interactPrompt'), txtEl = $('interactText'), cross = $('crosshair');
-  if (!GAME.started || GAME.phoneOpen || GAME.modalOpen) { promptEl.classList.add('hidden'); currentInteract = null; currentTalk = null; cross.classList.remove('hot'); return; }
+  const promptEl = $('interactPrompt'), txtEl = $('interactText'), cross = $('crosshair'), keyEl = promptEl.querySelector('kbd');
+  if (!GAME.started || GAME.phoneOpen || GAME.modalOpen) { promptEl.classList.add('hidden'); currentInteract = null; currentTalk = null; currentKit = null; cross.classList.remove('hot'); return; }
+  // Fysisk lemonadebod: venstre museklik (kasser, blender, glas)
+  currentKit = W3D.kitPick ? W3D.kitPick(camera.position, player.yaw, player.pitch) : null;
+  let kp = null;
+  if (currentKit && W3D.hooks.kitPrompt) kp = W3D.hooks.kitPrompt(currentKit);
+  if (kp && kp.text) {
+    currentInteract = null; currentTalk = null;
+    if (keyEl) keyEl.textContent = '🖱️';
+    txtEl.textContent = kp.text; promptEl.classList.remove('hidden'); promptEl.style.opacity = kp.enabled === false ? '0.7' : '1';
+    cross.classList.toggle('hot', kp.enabled !== false);
+    return;
+  }
+  currentKit = null; if (keyEl) keyEl.textContent = 'E';
   currentInteract = W3D.findInteractable(camera.position.x, camera.position.y, camera.position.z, player.yaw);
   const usable = currentInteract && currentInteract.prompt && currentInteract.prompt.text && currentInteract.prompt.enabled !== false;
   currentTalk = usable ? null : W3D.findNpcTalk(camera.position.x, camera.position.y, camera.position.z, player.yaw);
@@ -784,12 +819,258 @@ function doInteract() {
   const p = currentInteract.prompt; if (!p || p.enabled === false) { if (p && p.text) sfx.deny(); return; }
   sfx.init(); currentInteract.it.action();
 }
+// Venstre museklik: alt det fysiske ved lemonadeboden (kun når musen er låst og der peges på noget i boden)
+function kitClick() {
+  if (!GAME.started || GAME.phoneOpen || GAME.modalOpen) return false;
+  if (!currentKit) return false;
+  const p = W3D.hooks.kitPrompt ? W3D.hooks.kitPrompt(currentKit) : null;
+  if (!p || p.enabled === false) { if (p && p.text) sfx.deny(); return false; }
+  sfx.init(); W3D.hooks.kitAct(currentKit);
+  updateHUD();
+  return true;
+}
+
+/* ------------------------------ lemonade kit (fysisk bod) ------------ */
+// Hylden bag boden ER lageret. Kasserne på hylden afledes af lagerbeholdningen:
+// 10 citroner, 6 vand, 8 glas og 8 bonusvarer pr. kasse.
+// Alt fysisk styres med venstre museklik; E bruges til at sælge et færdigt glas til kunden.
+const KIT_NAMES = { i0: 'en citron', i1: 'en vandflaske', i2: 'et glas', i3: 'mynte', i4: 'jordbær', i5: 'lime', i6: 'honning', i7: 'ingefær', i8: 'appelsin' };
+const KIT_PICK = { i0: 'citroner', i1: 'vand', i2: 'glas', i3: 'mynte', i4: 'jordbær', i5: 'lime', i6: 'honning', i7: 'ingefær', i8: 'appelsin' };
+const KIT_BLEND_MS = 2000;
+function kitDef() { return { seq: 1, crates: [], blender: { state: 'idle', items: {} }, tray: [null, null, null, null], pour: null, held: null }; }
+function kitState() {
+  const S = GAME.state; if (!S.kit || typeof S.kit !== 'object') S.kit = kitDef();
+  const k = S.kit; if (!Array.isArray(k.crates)) k.crates = [];
+  if (!k.blender || typeof k.blender !== 'object') k.blender = { state: 'idle', items: {} };
+  if (!k.blender.items || typeof k.blender.items !== 'object') k.blender.items = {};
+  if (k.blender.state !== 'blending' && k.blender.state !== 'ready') k.blender.state = 'idle';
+  if (!Array.isArray(k.tray)) k.tray = [null, null, null, null]; while (k.tray.length < 4) k.tray.push(null); if (k.tray.length > 4) k.tray.length = 4;
+  if (!(k.seq >= 1)) k.seq = 1; if (k.held === undefined) k.held = null; if (k.pour === undefined) k.pour = null;
+  return k;
+}
+function lemonItem(itemId) { return DATA3D.byId.lemonade.items.find((it) => it.id === itemId); }
+function kitHeldCount(itemId) { const h = kitState().held; return (h && h.kind === 'item' && h.itemId === itemId) ? 1 : 0; }
+// Hvor mange enheder af en vare står der fysisk på hylden lige nu?
+// (lager total − løse kasser − blender − hånd − glas på bakken)
+function kitShelfUnits(itemId) {
+  const st = stockOf('lemonade'); const kit = kitState();
+  let out = Math.max(0, st.items[itemId] || 0);
+  for (const c of kit.crates) if (c.itemId === itemId) out -= c.units;
+  out -= (kit.blender.items[itemId] || 0);
+  out -= kitHeldCount(itemId);
+  if (itemId === 'i2') for (const g of kit.tray) if (g) out -= 1;
+  return Math.max(0, out);
+}
+function kitShelfCrates() {
+  const out = [];
+  for (const it of DATA3D.byId.lemonade.items) {
+    const size = it.crateUnits || 8; let left = Math.floor(kitShelfUnits(it.id) + 0.001);
+    while (left >= 1 && out.length < 24) { const u = Math.min(size, left); out.push({ itemId: it.id, units: u }); left -= u; }
+  }
+  return out;
+}
+function kitBlenderBonuses(kit) { const out = []; for (const it of DATA3D.byId.lemonade.items) if (it.bonus > 0 && (kit.blender.items[it.id] || 0) > 0) out.push(it.id); return out; }
+function kitView() {
+  const kit = kitState(); const held = kit.held; const heldCrate = held && held.kind === 'crate' ? held.id : null;
+  return {
+    shelf: kitShelfCrates(),
+    crates: kit.crates.map((c) => ({ id: c.id, itemId: c.itemId, units: c.units, x: c.x, y: c.y, z: c.z, rotY: c.rotY, open: !!c.open, placed: !!c.placed, carried: c.id === heldCrate })),
+    held, tray: kit.tray.map((g) => g ? { full: !!g.full, bonuses: g.bonuses || [] } : null),
+    blender: { state: kit.blender.state, items: kit.blender.items }, pour: kit.pour
+  };
+}
+function kitChanged(saveNow) { HUD.dirty = true; if (typeof W3D !== 'undefined' && W3D.refreshKit) W3D.refreshKit(); if (saveNow) save(); }
+function kitPrompt(t) {
+  const kit = kitState(); const held = kit.held;
+  if (!t) return null;
+  if (t.t === 'place') {
+    if (t.where === 'shelf') return { text: 'Sæt kassen tilbage på hylden', enabled: true };
+    if (t.where === 'counter') return { text: 'Sæt kassen på disken', enabled: true };
+    if (t.where === 'counterFull') return { text: 'Pladsen på disken er fuld', enabled: false };
+    if (t.where === 'floor') return { text: 'Sæt kassen på fortovet', enabled: true };
+    if (t.where === 'blocked') return { text: 'Der står allerede en kasse', enabled: false };
+    return { text: 'Kig mod disken, fortovet eller hylden for at sætte kassen ned', enabled: false };
+  }
+  if (t.t === 'shelfCrate') {
+    const nm = KIT_PICK[t.itemId] || 'varer';
+    if (held && held.kind === 'item') { if (held.itemId === t.itemId) return { text: `Sæt ${KIT_NAMES[t.itemId]} tilbage på lageret`, enabled: true }; return { text: `Kassen indeholder ${nm}`, enabled: false }; }
+    if (held) return { text: 'Du holder allerede noget', enabled: false };
+    return { text: `Tag kassen · ${nm} (${Math.round(t.units)} stk.)`, enabled: true };
+  }
+  if (t.t === 'crate') {
+    const c = kit.crates.find((x) => x.id === t.id); if (!c) return null;
+    const nm = KIT_PICK[c.itemId] || 'varer'; const left = Math.max(0, Math.round(c.units));
+    if (held && held.kind === 'item') { if (held.itemId === c.itemId) return { text: `Læg ${KIT_NAMES[c.itemId]} tilbage i kassen`, enabled: true }; return { text: `Kassen indeholder ${nm}`, enabled: false }; }
+    if (held) return { text: 'Du holder allerede en kasse', enabled: false };
+    if (!c.open) return { text: `Åbn kassen · ${nm} (${left} stk.)`, enabled: true };
+    if (left < 1) return { text: 'Kassen er tom', enabled: false };
+    return { text: `Tag ${KIT_NAMES[c.itemId] || 'en vare'} (${left} tilbage)`, enabled: true };
+  }
+  if (t.t === 'blender') {
+    const b = kit.blender; const it = b.items;
+    if (b.state === 'blending') return { text: 'Blenderen kører …', enabled: false };
+    if (b.state === 'ready') {
+      if (held) return { text: 'Læg det, du holder, ned først', enabled: false };
+      if (kit.pour) return { text: 'Hælder lemonade op …', enabled: false };
+      if (kit.tray.some((g) => g && !g.full)) return { text: 'Hæld lemonade op i glas', enabled: true };
+      return { text: 'Sæt et tomt glas på bakken først', enabled: false };
+    }
+    if (held && held.kind === 'item') {
+      const id = held.itemId; const nm = KIT_NAMES[id] || 'varen';
+      if (id === 'i2') return { text: 'Glas skal sættes på bakken (til højre)', enabled: false };
+      if ((it[id] || 0) >= 1) return { text: `Der er allerede ${nm} i blenderen`, enabled: false };
+      return { text: `Læg ${nm} i blenderen`, enabled: true };
+    }
+    if (held) return { text: 'Læg kassen ned først', enabled: false };
+    if ((it.i0 || 0) >= 1 && (it.i1 || 0) >= 1) return { text: 'Blend lemonade', enabled: true };
+    if ((it.i0 || 0) >= 1) return { text: 'Mangler vand – læg en vandflaske i blenderen', enabled: false };
+    if ((it.i1 || 0) >= 1) return { text: 'Mangler citron – læg en citron i blenderen', enabled: false };
+    return { text: 'Blenderen er tom – læg 1 citron + 1 vand i', enabled: false };
+  }
+  if (t.t === 'trayPut') {
+    if (!kit.tray.some((g) => !g)) return { text: 'Bakken er fuld (4 glas) – sælg eller hæld op', enabled: false };
+    return { text: 'Sæt glasset på bakken', enabled: true };
+  }
+  if (t.t === 'trayGlass') {
+    const g = kit.tray[t.idx]; if (!g) return null;
+    if (g.full) return { text: 'Færdigt glas – sælg det til en kunde (E)', enabled: false };
+    return { text: 'Tag glasset fra bakken', enabled: true };
+  }
+  return null;
+}
+function kitAct(t) {
+  const kit = kitState(); const held = kit.held;
+  if (!t) return;
+  if (t.t === 'place') {
+    if (!held || held.kind !== 'crate') return;
+    const c = kit.crates.find((x) => x.id === held.id); if (!c) return;
+    if (t.where === 'shelf') { kit.crates = kit.crates.filter((x) => x.id !== c.id); kit.held = null; c.open = false; sfx.crate(0.9); kitChanged(true); return; }
+    if (t.where === 'counter' || t.where === 'floor') {
+      c.placed = true; c.x = t.x; c.y = t.y; c.z = t.z; c.rotY = Math.atan2(player.x - t.x, player.z - t.z); c.open = false;
+      kit.held = null; sfx.crate(); kitChanged(true); return;
+    }
+    sfx.deny(); return;
+  }
+  if (t.t === 'shelfCrate') {
+    if (held && held.kind === 'item') { if (held.itemId === t.itemId) { kit.held = null; sfx.clink(); kitChanged(true); } else sfx.deny(); return; }
+    if (held) { sfx.deny(); return; }
+    const c = { id: 'k' + (kit.seq++), itemId: t.itemId, units: Math.max(1, Math.round(t.units)), x: 0, y: 0, z: 0, rotY: 0, open: false, placed: false };
+    kit.crates.push(c); kit.held = { kind: 'crate', id: c.id }; sfx.crate(1.15); kitChanged(true); return;
+  }
+  if (t.t === 'crate') {
+    const c = kit.crates.find((x) => x.id === t.id); if (!c) return;
+    if (held && held.kind === 'item') { if (held.itemId === c.itemId) { c.units = Math.round(c.units) + 1; kit.held = null; sfx.clink(); kitChanged(true); } else sfx.deny(); return; }
+    if (held) { sfx.deny(); return; }
+    if (!c.open) { c.open = true; c.units = Math.max(1, Math.round(c.units)); sfx.pop(); kitChanged(true); return; }
+    const units = Math.round(c.units);
+    if (units < 1) { sfx.deny(); return; }
+    kit.held = { kind: 'item', itemId: c.itemId }; sfx.clink();
+    if (units - 1 < 1) kit.crates = kit.crates.filter((x) => x.id !== c.id); else c.units = units - 1;
+    kitChanged(true); return;
+  }
+  if (t.t === 'blender') {
+    const b = kit.blender; const it = b.items;
+    if (b.state === 'ready') {
+      if (held) { sfx.deny(); return; }
+      if (!kit.pour) {
+        const idx = kit.tray.findIndex((g) => g && !g.full); if (idx < 0) { sfx.deny(); return; }
+        kit.pour = { idx }; sfx.pour(1.1); kitChanged(false); save();
+      } else sfx.deny();
+      return;
+    }
+    if (b.state === 'blending') { sfx.deny(); return; }
+    if (held && held.kind === 'item') {
+      const id = held.itemId; if (id === 'i2' || (it[id] || 0) >= 1) { sfx.deny(); return; }
+      it[id] = 1; kit.held = null; sfx.pop(); if (typeof W3D !== 'undefined' && W3D.kitLidPop) W3D.kitLidPop(); kitChanged(true); return;
+    }
+    if (held) { sfx.deny(); return; }
+    if ((it.i0 || 0) < 1 || (it.i1 || 0) < 1) { sfx.deny(); return; }
+    // Blend: forbrug 1 citron + 1 vand + de bonusvarer, der er kommet i (trækkes fra lageret)
+    const st = stockOf('lemonade');
+    for (const id in it) { const n = Math.min(2, Math.round(it[id] || 0)); if (n > 0) st.items[id] = Math.max(0, (st.items[id] || 0) - n); }
+    b.state = 'blending'; sfx.blender(KIT_BLEND_MS); kitChanged(true); save(); return;
+  }
+  if (t.t === 'trayPut') {
+    if (!held || held.kind !== 'item' || held.itemId !== 'i2') return;
+    const idx = kit.tray.findIndex((g) => !g); if (idx < 0) { sfx.deny(); return; }
+    kit.tray[idx] = { full: false, bonuses: [] }; kit.held = null; sfx.clink(); kitChanged(true); return;
+  }
+  if (t.t === 'trayGlass') {
+    const g = kit.tray[t.idx]; if (!g || g.full || held) { sfx.deny(); return; }
+    kit.tray[t.idx] = null; kit.held = { kind: 'item', itemId: 'i2' }; sfx.clink(); kitChanged(true); return;
+  }
+}
+function kitBlendDone() {
+  const kit = kitState(); if (kit.blender.state !== 'blending') return;
+  kit.blender.state = 'ready';
+  sfx.ding(); floatText('🍋 Lemonade klar – hæld op i et glas', 'green', 0);
+  kitChanged(true);
+}
+function kitPourDone() {
+  const kit = kitState(); if (!kit.pour || kit.blender.state !== 'ready') { kit.pour = null; kitChanged(false); return; }
+  const idx = kit.pour.idx;
+  if (kit.tray[idx] && !kit.tray[idx].full) kit.tray[idx] = { full: true, bonuses: kitBlenderBonuses(kit) };
+  kit.blender.state = 'idle'; kit.blender.items = {}; kit.pour = null;
+  sfx.clink(); floatText('🥤 Glas fyldt med lemonade', 'blue', 0);
+  kitChanged(true);
+}
+function lemonadeFrontCustomer() { return (typeof W3D !== 'undefined' && W3D.lemonade) ? W3D.lemonade.customers.find((c) => c.state === 'queue' && c.idx === 0) : null; }
+function lemonadeFullIdx() { const kit = kitState(); for (let i = 0; i < kit.tray.length; i++) if (kit.tray[i] && kit.tray[i].full) return i; return -1; }
+function lemonadeSellPrompt() {
+  const kit = kitState(); let n = 0, first = -1; for (let i = 0; i < kit.tray.length; i++) if (kit.tray[i] && kit.tray[i].full) { n++; if (first < 0) first = i; }
+  const front = lemonadeFrontCustomer();
+  if (first < 0) return { text: front ? 'Ingen færdige glas – lav lemonade i blenderen (🖱️)' : 'Lav lemonade: 1 citron + 1 vand i blenderen → hæld op i glas', enabled: false };
+  let bonus = 0; for (const b of (kit.tray[first].bonuses || [])) { const it = lemonItem(b); if (it) bonus += it.bonus; }
+  if (!front) return { text: `Klar med ${n} glas – vent på en kunde ved disken …`, enabled: false };
+  return { text: `Sælg håndlavet lemonade${n > 1 ? ' (' + n + ' glas klar)' : ''} · +${fmtMoney(manualValueFor('lemonade') + bonus)}`, enabled: true };
+}
+// Sælg et færdigt glas (lavet fysisk i blenderen og hældt op på bakken) til kunden ved disken
+function sellCraftedLemonade() {
+  const S = GAME.state; const def = DATA3D.byId.lemonade; const now = performance.now(); const kit = kitState();
+  if (!S.owned.lemonade || !DATA3D.isOpenAt(def, dayInfo(S.totalMinutes).hour)) {
+    if (now - (workCd.lemonade || 0) > 900) { workCd.lemonade = now; sfx.deny(); toast(`<div class="toast-ico">🌙</div><div><b>Lemonadeboden har lukket</b><span>Åbningstid: ${DATA3D.hoursText(def)}</span></div>`, 'red'); }
+    return;
+  }
+  const gi = lemonadeFullIdx();
+  if (gi < 0) {
+    if (now - (workCd.lemonade || 0) > 1400) { workCd.lemonade = now; sfx.deny(); toast(`<div class="toast-ico">🥤</div><div><b>Ingen færdige glas</b><span>Lav lemonade bag boden: venstre klik for at tage en citron og en vandflaske fra kasserne og lægge dem i blenderen, blend, og hæld op i et glas på bakken.</span></div>`, 'teal'); }
+    return;
+  }
+  if (!lemonadeFrontCustomer()) { if (now - (workCd.lemonade || 0) > 900) { workCd.lemonade = now; sfx.deny(); } return; }
+  if (now - (workCd.lemonade || 0) < 420) return;
+  workCd.lemonade = now;
+  const glass = kit.tray[gi]; kit.tray[gi] = null;
+  W3D.serveLemonadeCustomer();
+  // Pris: normal manuel lemonadepris + bonus fra de bonusvarer, der blev blendet i glasset
+  const items = DATA3D.byId.lemonade.items; let bonusEarn = 0, cogsCost = 0;
+  for (const it of items) if (it.critical) cogsCost += it.cost; // 1 citron + 1 vand + 1 glas
+  for (const b of (glass.bonuses || [])) { const it = lemonItem(b); if (it) { bonusEarn += it.bonus; cogsCost += it.cost; } }
+  const val = manualValueFor('lemonade'); const totalRev = val + bonusEarn;
+  S.bank += totalRev - cogsCost; S.totalEarned += totalRev; S.manualClicks++;
+  S.stats.cogsTotal = (S.stats.cogsTotal || 0) + cogsCost; S.stats.bonusIncome = (S.stats.bonusIncome || 0) + bonusEarn;
+  addTodayRevenue('lemonade', totalRev);
+  const st = stockOf('lemonade'); st.items.i2 = Math.max(0, (st.items.i2 || 0) - 1); // glasset er solgt og væk fra lageret
+  const hl = GAME.hourLedger.lemonade || (GAME.hourLedger.lemonade = { rev: 0, exp: 0, net: 0, openHours: 0, cogs: 0, wages: 0, purchases: 0 });
+  hl.rev += totalRev; hl.cogs = (hl.cogs || 0) + cogsCost; hl.exp += cogsCost; hl.net += totalRev - cogsCost;
+  floatText('+' + fmtMoney(totalRev));
+  if (bonusEarn > 0.005) floatText('⭐ Bonusvarer +' + fmtMoney(bonusEarn), 'green', 0);
+  S.lemonadeSales = (S.lemonadeSales || 0) + 1;
+  floatText('🍋 +2 % indkomst · nu +' + fmtPct(bonusPct()) + ' %', 'green', 0);
+  if (S.manualClicks >= 1 && (S.lemonadeSales === 1 || S.lemonadeSales % 10 === 0)) {
+    toast(`<div class="toast-ico">🍋</div><div><b>Salgsbonus: +${fmtPct(bonusPct())} % indkomst</b><span>${S.lemonadeSales}. lemonade solgt – al din indkomst (salg, automatisk omsætning og manuelt arbejde) er nu ${fmtPlain(incomeBonus(), 2)}× større. Bonussen fortsætter med +2 % for hvert lemonade, du sælger.</span></div>`, 'mint');
+  }
+  sfx.cash(); HUD.dirty = true;
+  kitChanged(true);
+  if (checkMilestones()) { if (GAME.phoneOpen) renderPhone(); }
+  updateHUD();
+}
 
 /* ------------------------------ player actions ------------------------ */
 function manualValueFor(id) { const def = DATA3D.byId[id]; return Math.max(1, DATA3D.manualValue(def, dayInfo(GAME.state.totalMinutes).hour) * incomeBonus()); }
 function manualWork(id) {
   const S = GAME.state; const def = DATA3D.byId[id];
   if (!S.owned[id] || def.noManual) return; // Bilvask tjener penge pr. bil – ikke ved at trykke på en knap
+  if (id === 'lemonade') { sellCraftedLemonade(); return; } // fysisk lemonadebod: kun færdige glas kan sælges
   const now = performance.now(); if (now - (workCd[id] || 0) < 420) return;
   const hour = dayInfo(S.totalMinutes).hour;
   if (!DATA3D.isOpenAt(def, hour)) { toast(`<div class="toast-ico">🌙</div><div><b>${def.name} har lukket</b><span>Åbningstid: ${DATA3D.hoursText(def)}</span></div>`, 'red'); sfx.deny(); return; }
@@ -933,6 +1214,25 @@ function loadSaved() {
     if (p.todayRevenue && typeof p.todayRevenue === 'object') {
       for (const def of BIZ) S.todayRevenue[def.id] = Math.max(0, num(p.todayRevenue[def.id], 0));
     }
+    // ---- fysisk lemonadebod: kasser, blender og glas ----
+    if (p.kit && typeof p.kit === 'object') {
+      const k = S.kit; const validIds = new Set(DATA3D.byId.lemonade.items.map((it) => it.id));
+      if (Array.isArray(p.kit.crates)) for (const c of p.kit.crates) {
+        if (!c || !validIds.has(c.itemId)) continue; const units = Math.max(0, num(c.units, 0)); if (units < 0.5) continue;
+        k.crates.push({ id: String(c.id || ('k' + (k.seq++))), itemId: c.itemId, units, x: num(c.x, 0), y: num(c.y, 0.12), z: num(c.z, 0), rotY: num(c.rotY, 0), open: !!c.open, placed: !!c.placed });
+      }
+      if (p.kit.blender && typeof p.kit.blender === 'object') {
+        for (const id in (p.kit.blender.items || {})) { const n = Math.round(num(p.kit.blender.items[id], 0)); if (validIds.has(id) && n > 0) k.blender.items[id] = Math.min(2, n); }
+        k.blender.state = p.kit.blender.state === 'ready' || p.kit.blender.state === 'blending' ? 'ready' : 'idle'; // gemt midt i et blend → gør klar
+      }
+      if (Array.isArray(p.kit.tray)) for (let i = 0; i < 4; i++) { const g = p.kit.tray[i]; if (!g) continue; k.tray[i] = { full: !!g.full, bonuses: Array.isArray(g.bonuses) ? g.bonuses.filter((b) => validIds.has(b)) : [] }; }
+      k.seq = Math.max(k.seq, Math.floor(num(p.kit.seq, 1)));
+      // en båret kasse/genstand gemmes ikke midt i et greb: en kasse, der aldrig blev sat ned, lægges tilbage på hylden
+      const ph = p.kit.held; if (ph && ph.kind === 'crate') k.crates = k.crates.filter((c) => !(c.id === ph.id && !c.placed));
+      k.held = null; k.pour = null;
+      // et blend, der blev afbrudt af en gemning, gøres færdigt med det samme
+      if (Array.isArray(p.kit.tray)) k.tray = k.tray.map((g) => g ? { full: g.full, bonuses: g.bonuses.slice() } : null);
+    }
     if (p.stats && typeof p.stats === 'object') {
       S.stats.invPurchases = num(p.stats.invPurchases, 0); S.stats.cogsTotal = num(p.stats.cogsTotal, 0);
       S.stats.ordersPlaced = num(p.stats.ordersPlaced, 0); S.stats.wagesPaid = num(p.stats.wagesPaid, 0); S.stats.bonusIncome = num(p.stats.bonusIncome, 0);
@@ -954,7 +1254,7 @@ function resetGame() {
   GAME.orderSeq = 1; GAME.staffBiz = null; GAME.stockBiz = null; GAME.stockTab = 'supplies'; GAME.stockStatus = {};
   for (const b of BIZ) W3D.setOwned(b.id, false);
   for (const b of W3D.buildingList) { b.empSig = ''; for (const e of b.empNpcs) b.interior.remove(e.p.group); b.empNpcs = []; for (const c of b.custNpcs) b.interior.remove(c.p.group); b.custNpcs = []; if (b.doorOpen) toggleDoor(b); }
-  if (W3D.lemonade) { for (const c of W3D.lemonade.customers) scene.remove(c.p.group); W3D.lemonade.customers = []; }
+  if (W3D.initLemonade) W3D.initLemonade(); // rydder kunder, ansatte-NPC'er og den fysiske bod (kasser/blender/glas)
   if (W3D.clearDeliveries) W3D.clearDeliveries();
   if (W3D.resetCarwash) W3D.resetCarwash();
   refreshAllStockVisuals();
@@ -966,6 +1266,7 @@ function resetGame() {
 function refreshAllStockVisuals() {
   if (typeof W3D === 'undefined' || !W3D.refreshStockVisual) return;
   for (const def of BIZ) if (GAME.state.owned[def.id]) W3D.refreshStockVisual(def.id);
+  if (W3D.refreshKit) W3D.refreshKit();
 }
 
 /* ------------------------------ phone UI ------------------------------ */
@@ -1097,7 +1398,8 @@ function stockItemRowHTML(bizId, def, st, it, required) {
   const cost25 = Math.round(it.cost * 25 * 100) / 100;
   const usage = def.perCar ? `${fmtQty(it.perCarQty)} pr. bil` : `${fmtQty(it.use)}/time`;
   const badge = it.bonus > 0 ? `<em class="bonus-badge" title="Fast bonus hver gang varen bliver solgt">+${fmtMoney(it.bonus)} ${def.perCar ? 'pr. bil' : 'pr. stk.'}</em>` : '';
-  const badge2 = (bizId === 'carwash' && it.name === 'Polermiddel') ? `<em class="bonus-badge soft">+20 %</em>` : '';
+  const badge2 = (bizId === 'carwash' && it.name === 'Polermiddel') ? `<em class="bonus-badge soft">+20 %</em>`
+    : ((bizId === 'lemonade' && it.crateUnits) ? `<em class="bonus-badge soft">📦 ${it.crateUnits} pr. kasse</em>` : '');
   return `<div class="sup-row st-${status} ${required ? '' : 'bonus'}">
     <div class="sup-head"><span class="stock-dot"></span><b>${htmlEsc(it.name)}</b>${badge}${badge2}<span class="sup-status">${label}</span></div>
     <div class="sr-bar"><i style="width:${fillPct}%"></i></div>
@@ -1127,6 +1429,7 @@ function phoneStockHTML() {
   if (tab === 'upgrades') return html + stockUpgradesHTML(bizId, def, st);
   const cap = stockCapacityOf(bizId); const usedQty = stockTotalQty(bizId); const free = stockFree(bizId);
   if (def.perCar) html += `<div class="ph-card cw-info"><p style="margin:0">🚗 <b>Bilvask:</b> hver bil giver <b>${fmtMoney(Math.round(def.perCar.revenue * incomeBonus() * 100) / 100)}</b>, når den er vasket. De 3 faste varer bruges pr. bil – og bonusvarer (valgfrie) sælges også pr. bil og giver deres bonus med det samme.</p></div>`;
+  if (bizId === 'lemonade') html += `<div class="ph-card cw-info"><p style="margin:0">🍋 <b>Lemonadebod:</b> <b>hylden bag boden er dit lager</b> – 10 citroner, 6 vand og 8 glas pr. kasse (bonusvarer: 8 pr. kasse). Leveringsfyren sætter nye kasser direkte på hylden. Lav selv lemonaden bag boden: <b>venstre klik</b> for at tage kasser og varer, læg 1 citron + 1 vand (+ bonusser) i blenderen, blend, hæld op i et glas på bakken og sælg glasset med <b>E</b> til kunden.</p></div>`;
   html += `<div class="stock-line"><span>Kapacitet <b>${NF0.format(Math.round(usedQty))} / ${NF0.format(cap)}</b></span><span>Ledig plads <b>${NF0.format(Math.max(0, Math.floor(free)))}</b></span></div><div class="sr-bar big"><i style="width:${Math.min(100, usedQty / cap * 100).toFixed(1)}%"></i></div>`;
   html += `<div class="sect-title">Skal have · 3 faste varer</div>`;
   for (const it of def.requiredItems) html += stockItemRowHTML(bizId, def, st, it, true);
@@ -1185,7 +1488,7 @@ function objectiveInfo() {
   const S = GAME.state; const ms = nextMilestone(); if (!ms) return { text: S.won ? '👑 Du ejer hele New York – nyd det!' : 'Alle milepæle klaret!', sub: 'Bliv ved med at opgradere dit personale og nyde byen.' };
   const g = ms.goal; let sub = ms.desc;
   if (g.type === 'ownedBiz') { const def = DATA3D.byId[g.biz]; const miss = def.price - S.bank; sub = miss > 0 ? `Køb ${def.name} for ${fmtMoney(def.price)} – mangler ${fmtMoney(miss)} (telefon: P)` : `Du har råd! Åbn telefonen (P) og køb ${def.name}.`; }
-  else if (g.type === 'manualClicks') sub = 'Stil dig bag lemonadeboden og tryk E, når en kunde står ved disken.';
+  else if (g.type === 'manualClicks') sub = 'Lav lemonade bag boden (venstre klik: citron + vand i blenderen → blend → hæld op i glas) og sælg glasset med E til kunden.';
   else if (g.type === 'staffAny') sub = 'Åbn telefonen (P) → 👥 Personale → ansæt din første medarbejder.';
   else if (g.type === 'bizCount') sub = 'Køb de sidste virksomheder via telefonen (P).';
   return { text: ms.icon + ' ' + ms.title, sub };
@@ -1248,6 +1551,12 @@ function lockPointer() {
 function bindEvents() {
   const canvas = renderer.domElement;
   canvas.addEventListener('click', () => { if (GAME.started && !GAME.phoneOpen && !GAME.modalOpen && !locked) { sfx.init(); lockPointer(); } });
+  // venstre museklik = alt det fysiske ved lemonadeboden (når musen er låst)
+  document.addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || !locked) return;
+    if (!GAME.started || GAME.phoneOpen || GAME.modalOpen || !currentKit) return;
+    e.preventDefault(); kitClick();
+  });
   document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; updatePointerHint(); if (!locked) { keys = {}; } });
   document.addEventListener('mousemove', (e) => {
     if (!GAME.started || !locked || GAME.phoneOpen || GAME.modalOpen) return;
@@ -1341,7 +1650,7 @@ function showHelpModal() {
     <ul class="how">
       <li><span>🎮</span><div><b>Bevæg dig:</b> <b>WASD</b> for at gå, <b>Skift</b> for at løbe, <b>Mellemrum</b> for at hoppe, og brug <b>musen</b> til at kigge rundt. Klik i spillet for at låse musen igen, hvis du har trykket Esc.</div></li>
       <li><span>🚪</span><div><b>Interager med E:</b> Åbn og luk døre, køb virksomheder ved døren, betjen kassen/computeren/maskinen ved den gyldne ring, og tal med medarbejdere og kunder.</div></li>
-      <li><span>🍋</span><div><b>Lemonadeboden:</b> Stil dig bag disken og tryk <b>E</b>, når en kunde står foran – eller gå rundt og find den gyldne ring i dine andre virksomheder og arbejd selv, indtil du har personale.<br><b>Salgsbonus:</b> Hvert lemonade, du selv sælger, øger din indkomst med <b>+2 %</b> – for altid! Bonussen lægges sammen (10 salg = +20 %, 50 salg = +100 %) og gælder både salg, automatisk omsætning og manuelt arbejde i alle virksomheder.</div></li>
+      <li><span>🍋</span><div><b>Lemonadeboden – lav din egen lemonade:</b> Hylden bag boden er dit <b>lager</b> (10 citroner, 6 vand og 8 glas pr. kasse; bonusvarer 8 pr. kasse). <b>Venstre museklik</b> bruges til alt fysisk: tag en kasse fra hylden → sæt den ned (på disken eller fortovet) → åbn den → tag en citron, en vandflaske eller et glas. Sæt glasset på <b>bakken</b> ved blenderen, læg <b>1 citron + 1 vand</b> (og gerne bonusvarer) i blenderen → <b>Blend</b> → <b>Hæld op i glas</b>. Når et glas er fyldt, sælger du det med <b>E</b>, når en kunde står ved disken. Leveringsfyren bærer nye kasser fra lastbilen direkte op på hylden.<br>I dine andre virksomheder kan du stadig arbejde selv ved den gyldne ring med <b>E</b>.<br><b>Salgsbonus:</b> Hvert lemonade, du selv sælger, øger din indkomst med <b>+2 %</b> – for altid! Bonussen lægges sammen (10 salg = +20 %, 50 salg = +100 %) og gælder både salg, automatisk omsætning og manuelt arbejde i alle virksomheder.</div></li>
       <li><span>📱</span><div><b>Telefonen (P):</b> Køb nye virksomheder, administrer medarbejdere og lager, se milepæle og overblik.</div></li>
       <li><span>🚗</span><div><b>Bilvask (drive-in):</b> Biler kører selv ind gennem <b>porten</b> i facaden, vaskes i hallen og kører ud bagom. <b>Hver bil giver $120</b> – du skal ikke trykke på nogen knap. Der bruges 1 Bilshampoo, 2 Vand og 1 Glasrens pr. bil (alle $10/enhed). <b>Bonusvarer</b> (valgfrie, f.eks. Polermiddel +$24) sælges også pr. bil og giver deres bonus med det samme, så længe der er nok på lager. Flere bilvaskere gør bilen færdig hurtigere, og mere personale giver flere biler i timen.</div></li>
       <li><span>👥</span><div><b>Medarbejdere (låses op ved køb af Bilvask):</b> Hver virksomhed har en fast række <b>nummererede pladser</b>: nr. 1 er altid <b>Rengøringsmedarbejder til $500</b>, nr. 2 koster $1.000, nr. 3 $1.500 osv. Der er kun to knapper: <b>Ansæt</b> og <b>Fyr</b> (gratis – pladsen kan genansættes til samme pris). Alle arbejder hele åbningstiden. <b>Løn:</b> Ingen timeløn – hver ansat får <b>2 % af virksomhedens daglige indtjening</b> (alt, hvad virksomheden tjener i dag, også bonusvarer). Beløbet vises som <b>"Skyldig løn"</b>, og du kan ikke bruge penge, så kontoen kommer under det. Lønnen udbetales automatisk ved midnat (eller når du bruger "Gem & skip natten"). Bilvask har en ekstra plads: indvendig rengøring.</div></li>
@@ -1399,7 +1708,7 @@ function beginNewGame(fromContinueState) {
   camera.position.set(player.x, player.y + EYE, player.z); camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
   GAME.hourLedger = {}; GAME.lastHour = Math.floor(S.totalMinutes / 60);
   updateHUD(); save();
-  toast('<div class="toast-ico">🍋</div><div><b>Velkommen til New York!</b><span>Du står bag din lemonadebod. Vent på en kunde og tryk <b>E</b> – eller gå rundt i byen og åbn telefonen med <b>P</b>.</span></div>', 'teal');
+  toast('<div class="toast-ico">🍋</div><div><b>Velkommen til New York!</b><span>Du står bag din lemonadebod. Tag en kasse fra hylden bag dig med <b>venstre klik</b>, lav lemonade i blenderen og sælg glasset med <b>E</b> til en kunde. Telefonen åbnes med <b>P</b>.</span></div>', 'teal');
   lockPointer();
 }
 
@@ -1410,17 +1719,27 @@ W3D.hooks = {
     const S = GAME.state; const def = DATA3D.byId[id]; if (!S.owned[id] || def.noManual) return null;
     const hour = dayInfo(S.totalMinutes).hour;
     if (!DATA3D.isOpenAt(def, hour)) { const w = DATA3D.nextOpenHours(def, hour); return { text: `Lukket – åbner om ${w} time${w === 1 ? '' : 'r'} (kl. ${fmtHM((hour + w) % 24, 0)})`, enabled: false }; }
+    if (id === 'lemonade') return lemonadeSellPrompt(); // fysisk bod: sælg et færdigt glas (E)
     const missing = missingCritical(id);
     if (missing.length) return { text: `Udsolgt af ${missing[0].name} – bestil mere (P → 📦 Lager)`, enabled: false };
     const val = manualValueFor(id);
-    if (id === 'lemonade') {
-      const front = W3D.lemonade && W3D.lemonade.customers.find((c) => c.state === 'queue' && c.idx === 0);
-      if (!front) return { text: 'Vent på en kunde ved disken …', enabled: false };
-      return { text: `Servér kunde · lemonade +${fmtMoney(val)}`, enabled: true };
-    }
     return { text: `${def.manualName} · +${fmtMoney(val)}`, enabled: true };
   },
   doManualWork: (id) => manualWork(id),
+  // ---- Lemonadebod: fysisk lager, kasser, blender og glas (venstre klik) ----
+  kitView: () => kitView(),
+  kitPrompt: (t) => kitPrompt(t),
+  kitAct: (t) => kitAct(t),
+  kitBlendDone: () => kitBlendDone(),
+  kitPourDone: () => kitPourDone(),
+  lemonadeDeliveryCrate: (orderId, units) => {
+    const st = stockOf('lemonade'); const o = st.orders.find((x) => x.id === orderId); if (!o) return 0;
+    const n = Math.max(0, Math.min(Math.round(units), o.qty - (o.delivered || 0))); if (!n) return 0;
+    o.delivered = (o.delivered || 0) + n;
+    st.items[o.itemId] = Math.min(stockCapacityOf('lemonade'), (st.items[o.itemId] || 0) + n);
+    kitChanged(false); save();
+    return n;
+  },
   onDeliveryComplete: (bizId, orderId) => { if (completeOrder(bizId, orderId)) { updateHUD(); if (GAME.phoneOpen && GAME.app === 'stock') renderPhone(); } },
   getStockFill: (bizId) => stockFill(bizId),
   // ---- Bilvask: en bil er kørt ind i hallen og starter vasken (varer trækkes, beløb beregnes) ----
