@@ -112,7 +112,7 @@ Spillet gemmer automatisk i browserens `localStorage` (nøgle `nyc-biz-3d-v1`) �
 Hver virksomhed har en **fast, nummereret række pladser**:
 
 - **Plads nr. 1 koster $500**, plads nr. 2 **$1.000**, nr. 3 **$1.500**, nr. 4 **$2.000** osv. (ingen Rengøringsmedarbejder – pladserne er virksomhedens egne roller).
-- Rækkefølgen og prisen for at ansætte følger rollerne i `data3d.js`. **Bilvask** har f.eks.: 1.–2. Bilvasker ($500/$1.000), 3. Medarbejder til indvendig rengøring ($1.500), 4. Kassemedarbejder ($2.000), 5. Vedligeholdelsesmedarbejder ($2.500), 6. Bilvaskechef ($3.000). **Lemonadebod:** 1. Salgsmedarbejder ($500), 2. Produktionsmedarbejder ($1.000).
+- Rækkefølgen og prisen for at ansætte følger rollerne i `data3d.js`. **Bilvask** har f.eks.: 1.–2. Bilvasker ($500/$1.000), 3. Medarbejder til indvendig rengøring ($1.500), 4. Kassemedarbejder ($2.000), 5. Mekaniker ($2.500), 6. Bilvaskechef ($3.000). **Lemonadebod:** 1. Salgsmedarbejder ($500), 2. Produktionsmedarbejder ($1.000).
 - Der er kun to knapper pr. plads: **Ansæt** (fast pris) og **Fyr** (gratis – pladsen kan genansættes til samme pris).
 - **Fastarbejde:** Ingen opgaver, vagter eller forfremmelser – alle ansatte arbejder hele åbningstiden.
 
@@ -137,7 +137,7 @@ Under **👥 Personale** (øverst, over virksomhedens egne pladser) kan du ansæ
 ### Sådan påvirker medarbejderne driften
 
 - **Bemanding (kapacitet):** Hver rolle har en vægt og et behov. Kapaciteten er summen af rollens vægt × min(sum af effektivitet / behov, 2). Flere og bedre medarbejdere øger omsætningen.
-- **Bilvask:** Flere bilvaskere gør hver bil færdig hurtigere, og mere bemanding giver flere biler i timen.
+- **Bilvask:** Flere bilvaskere gør hver bil færdig hurtigere, og mere bemanding giver flere biler i timen. **Mekanikeren** (plads 5, $2.500) står ved værkstedets lift og reparerer biler automatisk for $100 pr. fiks – også i offline-beregningen og når du skipper natten.
 - **Lemonadebod:** Salgsmedarbejderen sælger færdige glas fra bakken til kunderne, og Produktionsmedarbejderen blender og hælder nye glas op (se afsnittet om lemonadeboden).
 - **3D:** Når virksomheden er ejet, medarbejdersystemet låst op og åbent, kan du møde dine navngivne medarbejdere fysisk i bygningen – de går rundt og arbejder/sidder/rydder op efter deres rolle.
 
@@ -185,6 +185,14 @@ Hver virksomhed har præcis **9 varer**:
 - **Bonusvarer pr. bil:** 1 stk. af hver bonusvare på lager → fast bonus (Polermiddel +$24, Bilvoks +$18, Dækglans +$12, Rudeafvisende +$14, Keramisk forsegling +$30, Luftfriskner +$8).
 - Lageret starter med 20 Bilshampoo, 40 Vand, 20 Glasrens og 0 bonusvarer (kapacitet 150).
 - Faste udgifter: $30/time. Løn: 2 % af bilvaskens daglige indtjening pr. ansat.
+
+### 🔧 Reparationsstation / værksted (i venstre side af vaskehallen)
+
+- **Modellen:** En blå **to-søjlet lift** med en klassisk bil med **åben motorhjelm** og synligt motorrum, rødt værktøjsskab, dækstakke, olietønder og plakater – bygget af de samme simple kasser/cylindre som resten af spillet. Bilens farve og nummer skifter for hver bil.
+- **Sådan bruger du den:** Gå hen til den **orange ring** foran motoren og tryk **E**. Der står en tilfældig bil på liften med en reparationsopgave på **3 forskellige ting** – der er 8 forskellige serviceopgaver og 15 forskellige delopgaver (olie, luftfilter, tændrør, batteri, generator, lygter, bremseklodser, dæk, støddæmper, køler, varmeapparat, rem, udstødning, kobling og viskerblade).
+- Hvert **E**-tryk klarer én opgave (med lyd, grøn bekræftelse og gnister ved motoren). Når alle 3 opgaver er klaret, sænkes liften, bilen er repareret, og du får **$100** (× din salgsbonus). Indkøberens 30 % trækkes også af reparationsindtægten, hvis du har en indkøber.
+- **Ansatte:** En **Mekaniker** (plads 5 i Bilvask, $2.500) klarer selv opgaverne automatisk – ca. én opgave hver 1,6 sek. – mens han står ved liften med sit værktøj. Du kan stadig hjælpe med E ved siden af. Reparationerne tæller med i bilvaskens daglige indtjening (og dermed i løn og indkøbergebyr), og når du er væk / skipper natten, regnes de med i offline-indtjeningen.
+- **Åbningstid:** Værkstedet følger Bilvaskens åbningstid. Kommer der en bil lige før lukketid, står den på liften til næste morgen.
 
 ---
 

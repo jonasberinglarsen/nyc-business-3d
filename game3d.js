@@ -17,6 +17,47 @@ const SUPPLIER_PRICE = 2000;           // indkøberen (supplier) koster $2.000 a
 const SUPPLIER_FEE = 0.30;             // han tager 30 % af hvert salg i stedet for timeløn
 const SUPPLIER_NAMES = ['Sam', 'Alex', 'Charlie', 'Robin', 'Kim', 'Jamie', 'Taylor', 'Casey', 'Milo', 'Nico'];
 
+/* ---- Bilvaskens reparationsstation (værksted): $100 pr. fiks, mange forskellige opgaver ---- */
+const REPAIR_PAY = 100;              // grundbeløb pr. repareret bil (ganges med salgsbonussen)
+const REPAIR_RAISE_SEC = 1.1;        // sek. at løfte bilen op
+const REPAIR_LOWER_SEC = 1.1;        // sek. at sænke bilen ned
+const REPAIR_MECH_STEP = 1.6;        // sek. pr. opgave for en ansat Mekaniker
+const REPAIR_ARRIVE_MIN = 4.5;       // sek. ventetid før næste bil (rigtig tid)
+const REPAIR_ARRIVE_MAX = 8.0;
+const REPAIR_FIRST_DELAY = 2.5;      // første bil kommer hurtigt, når værkstedet åbner
+const REPAIR_PLAYER_CD = 0.42;       // sek. mellem spillerens E-tryk
+const REPAIR_TASKS = {
+  oil: { icon: '🛢️', name: 'Skift olie' },
+  filter: { icon: '🌬️', name: 'Skift luftfilter' },
+  plugs: { icon: '⚡', name: 'Skift tændrør' },
+  battery: { icon: '🔋', name: 'Skift batteri' },
+  brakes: { icon: '🛑', name: 'Skift bremseklodser' },
+  tire: { icon: '🛞', name: 'Skift dæk' },
+  suspension: { icon: '🔩', name: 'Skift støddæmper' },
+  radiator: { icon: '❄️', name: 'Fiks køler' },
+  belts: { icon: '🔗', name: 'Skift rem' },
+  exhaust: { icon: '💨', name: 'Fiks udstødning' },
+  lights: { icon: '💡', name: 'Fiks lygter' },
+  clutch: { icon: '⚙️', name: 'Skift kobling' },
+  ac: { icon: '🔥', name: 'Fiks varmeapparat' },
+  wipers: { icon: '🌧️', name: 'Skift viskerblade' },
+  alternator: { icon: '🔌', name: 'Skift generator' }
+};
+const REPAIR_JOBS = [
+  { id: 'service', icon: '🛢️', name: 'Olie- og filterservice', tasks: ['oil', 'filter', 'plugs'] },
+  { id: 'brakes', icon: '🛑', name: 'Bremse- og dækservice', tasks: ['brakes', 'tire', 'suspension'] },
+  { id: 'electric', icon: '🔋', name: 'El- og batteriservice', tasks: ['battery', 'alternator', 'lights'] },
+  { id: 'cooling', icon: '❄️', name: 'Køler- og varmeservice', tasks: ['radiator', 'ac', 'belts'] },
+  { id: 'exhaust', icon: '💨', name: 'Udstødnings- og koblingsservice', tasks: ['exhaust', 'clutch', 'belts'] },
+  { id: 'inspection', icon: '💡', name: 'Syn og vedligehold', tasks: ['lights', 'wipers', 'tire'] },
+  { id: 'engine', icon: '⚡', name: 'Motor- og tændingsservice', tasks: ['plugs', 'oil', 'filter'] },
+  { id: 'gearbox', icon: '⚙️', name: 'Gear- og koblingsservice', tasks: ['clutch', 'oil', 'belts'] }
+];
+const REPAIR_CAR_COLORS = ['#f2c230', '#d94b3d', '#3b82c4', '#e8e8e8', '#2f9e5b', '#8b5cf6', '#f97316', '#0ea5e9'];
+// Forventet antal fikser pr. spiltime med en Mekaniker (bruges til oversigt + offline-beregning)
+const REPAIR_EST_PER_HOUR = DATA3D.SECONDS_PER_GAME_HOUR / (3 * REPAIR_MECH_STEP + (REPAIR_ARRIVE_MIN + REPAIR_ARRIVE_MAX) / 2 + REPAIR_RAISE_SEC + REPAIR_LOWER_SEC);
+function freshRepairState() { return { state: 'idle', timer: REPAIR_FIRST_DELAY, job: null, step: 0, lift: 0, autoT: 0, playerCd: 0, carId: 0, carColor: '#f2c230', lastJobId: null, lastStepAt: 0, lastByStaff: false }; }
+
 /* ------------------------------ state --------------------------------- */
 function freshState() {
   const owned = {}, staff = {}, roster = {}, stock = {}, todayRevenue = {};
@@ -28,7 +69,7 @@ function freshState() {
     bank: DATA3D.START_BANK, totalMinutes: DATA3D.START_MINUTES, owned, staff, roster, stock, todayRevenue, kit: kitDef(), special: null,
     supplier: null, todaySupplierFees: 0, todaySupplierSpend: 0, todaySupplierOrders: 0,
     unlocked: false, won: false, muted: false, playTime: 0, manualClicks: 0, totalEarned: 0, lemonadeSales: 0,
-    stats: { invPurchases: 0, cogsTotal: 0, ordersPlaced: 0, wagesPaid: 0, bonusIncome: 0, supplierFees: 0, supplierSpend: 0, supplierOrders: 0 },
+    stats: { invPurchases: 0, cogsTotal: 0, ordersPlaced: 0, wagesPaid: 0, bonusIncome: 0, supplierFees: 0, supplierSpend: 0, supplierOrders: 0, carwashRepairs: 0, staffRepairs: 0, repairIncome: 0, playerRepairTasks: 0, staffRepairTasks: 0 },
     milestones: {}, lastSeen: Date.now(), px: SPAWN.x, pz: SPAWN.z, yaw: SPAWN.yaw, pitch: SPAWN.pitch
   };
 }
@@ -38,7 +79,8 @@ const GAME = {
   empSeq: 1, orderSeq: 1, staffBiz: null, stockBiz: null, stockTab: 'supplies', stockStatus: {}, lastStockAlertAt: 0, simQuiet: false, stockVisAt: 0,
   specialKey: null, specialPreviewKey: null, specialActive: undefined, specialBannerAt: 0,
   staffAI: { maker: { cd: 0, hintCd: 0 }, seller: { cd: 0 } },
-  supplierAcc: 0, supplierWarnAt: 0, supplierBlockedUntil: 0
+  supplierAcc: 0, supplierWarnAt: 0, supplierBlockedUntil: 0,
+  repair: freshRepairState()
 };
 let keys = {}, vel = { x: 0, z: 0 }, onGround = true, vy = 0, locked = false, currentInteract = null, currentTalk = null, currentKit = null, textTimer = 0;
 let lastStep = 0, workCd = {}, lastHornSnd = 0, ambientT = 0, startCamT = 0;
@@ -283,7 +325,7 @@ function checkStaffUnlock() {
 function staffUnlockReveal(reason) {
   if (GAME.phoneOpen) closePhone(false);
   const viaBiz = reason === 'carwash';
-  showModal(`<div class="badge">🎉 Nyt system låst op</div><h2>Medarbejdersystemet er åbent!</h2><p class="story">${viaBiz ? 'Du ejer nu <b>Bilvask</b> – og dermed' : `Du har fået <b>${fmtMoney(STAFF_UNLOCK_MONEY)}</b> – og nu`} er medarbejdersystemet låst op permanent. Åbn telefonen (<b>P</b>) og vælg <b>👥 Personale</b> for at ansætte faste medarbejdere i <b>alle</b> dine virksomheder.</p><ul class="how"><li><span>👥</span><div><b>Faste pladser i rækkefølge:</b> Plads nr. 1 koster <b>$500</b>, nr. 2 <b>$1.000</b>, nr. 3 <b>$1.500</b> osv. Rækkefølgen følger virksomhedens egne roller (fx Bilvask: Bilvasker, Bilvasker, Indvendig rengøring, Kasse, Vedligeholdelse, Bilvaskechef). Fastarbejde – kun <b>Ansæt</b> og <b>Fyr</b>.</div></li><li><span>💰</span><div><b>Løn:</b> Ingen timeløn. Hver ansat får <b>2 % af virksomhedens daglige indtjening</b> – pengene står som "skyldig løn" og udbetales automatisk ved midnat (eller når du bruger "Gem & skip natten").</div></li><li><span>📦</span><div><b>Supplies:</b> Under <b>📦 Lager</b> er der to faner: <b>📦 Supplies</b> (3 faste varer + bonusvarer) og <b>🏗️ Lageropgraderinger</b>. Bestil med den store knap – pengene trækkes straks. <b>Eller ansæt en Indkøber (supplier) til $2.000</b> under Personale – så køber han automatisk de 3 faste varer ind i alle dine virksomheder og tager 30 % af hvert salg.</div></li></ul><button class="cta" data-mact="close" type="button">Fedt – vis mig telefonen!</button>`);
+  showModal(`<div class="badge">🎉 Nyt system låst op</div><h2>Medarbejdersystemet er åbent!</h2><p class="story">${viaBiz ? 'Du ejer nu <b>Bilvask</b> – og dermed' : `Du har fået <b>${fmtMoney(STAFF_UNLOCK_MONEY)}</b> – og nu`} er medarbejdersystemet låst op permanent. Åbn telefonen (<b>P</b>) og vælg <b>👥 Personale</b> for at ansætte faste medarbejdere i <b>alle</b> dine virksomheder.</p><ul class="how"><li><span>👥</span><div><b>Faste pladser i rækkefølge:</b> Plads nr. 1 koster <b>$500</b>, nr. 2 <b>$1.000</b>, nr. 3 <b>$1.500</b> osv. Rækkefølgen følger virksomhedens egne roller (fx Bilvask: Bilvasker, Bilvasker, Indvendig rengøring, Kasse, Mekaniker, Bilvaskechef). Fastarbejde – kun <b>Ansæt</b> og <b>Fyr</b>.</div></li><li><span>💰</span><div><b>Løn:</b> Ingen timeløn. Hver ansat får <b>2 % af virksomhedens daglige indtjening</b> – pengene står som "skyldig løn" og udbetales automatisk ved midnat (eller når du bruger "Gem & skip natten").</div></li><li><span>📦</span><div><b>Supplies:</b> Under <b>📦 Lager</b> er der to faner: <b>📦 Supplies</b> (3 faste varer + bonusvarer) og <b>🏗️ Lageropgraderinger</b>. Bestil med den store knap – pengene trækkes straks. <b>Eller ansæt en Indkøber (supplier) til $2.000</b> under Personale – så køber han automatisk de 3 faste varer ind i alle dine virksomheder og tager 30 % af hvert salg.</div></li></ul><button class="cta" data-mact="close" type="button">Fedt – vis mig telefonen!</button>`);
   sfx.unlock();
 }
 
@@ -598,7 +640,7 @@ function carwashPolishAvailable() { const st = stockOf('carwash'); return carwas
 function carwashExpected(hour, limitByStock, m) {
   const def = DATA3D.byId.carwash; const d = def.dNorm[hour]; m = (m == null ? 1 : m);
   const cap = capacityOf('carwash'); const factor = carwashStaffFactor(cap);
-  if (d <= 0 || m <= 0) return { open: false, cars: 0, rev: 0, baseRev: 0, bonusRev: 0, cogs: 0, cap, factor };
+  if (d <= 0 || m <= 0) return { open: false, cars: 0, rev: 0, baseRev: 0, bonusRev: 0, cogs: 0, cap, factor, repairs: 0, repairRev: 0 };
   let cars = def.baseCarsPerHour * d * factor * m;
   const st = stockOf('carwash');
   if (limitByStock) for (const it of carwashReqItems()) cars = Math.min(cars, Math.max(0, st.items[it.id] || 0) / it.perCarQty);
@@ -610,7 +652,111 @@ function carwashExpected(hour, limitByStock, m) {
     const bCars = limitByStock ? Math.min(cars, stockQ / it.perCarQty) : (stockQ + 1e-9 >= it.perCarQty ? cars : 0);
     if (bCars > 0) { bonusRev += bCars * it.bonus; cogs += bCars * it.perCarQty * it.cost; }
   }
-  return { open: true, cars, rev: base + bonusRev, baseRev: base, bonusRev, cogs, cap, factor };
+  // En ansat Mekaniker reparerer biler ved værkstedet hele åbningstiden (uafhængigt af vareforbrug) – også offline / når natten skippes
+  const repairs = repairMechanicCount() > 0 ? REPAIR_EST_PER_HOUR * m : 0;
+  const repairRev = repairs * repairPay();
+  return { open: true, cars, rev: base + bonusRev + repairRev, baseRev: base, bonusRev, cogs, cap, factor, repairs, repairRev };
+}
+/* ------------------------------ Bilvask: reparationsstation (værksted) ------------------------------ */
+// Tilstanden ligger i GAME.repair (runtime – bilerne er levende og gemmes ikke). 3D-visualet styres via ctx.repair.
+// Spilleren reparerer selv bilen ved at gå hen til den orange ring foran motoren og trykke E (én opgave pr. tryk);
+// en ansat Mekaniker (rolle-id 'maintenance') klarer opgaverne automatisk med fast interval.
+function repairMechanicCount() { const c = (GAME.state.staff && GAME.state.staff.carwash) || {}; return c.maintenance || 0; }
+function repairPay() { return Math.round(REPAIR_PAY * incomeBonus() * 100) / 100; }
+function resetRepairStation() { GAME.repair = freshRepairState(); }
+function repairEase(p) { p = Math.max(0, Math.min(1, p)); return p * p * (3 - 2 * p); }
+function startRepairJob() {
+  const R = GAME.repair;
+  const pool = REPAIR_JOBS.filter((j) => j.id !== R.lastJobId);
+  const job = pool.length ? pool[Math.floor(Math.random() * pool.length)] : REPAIR_JOBS[0];
+  R.job = job; R.lastJobId = job.id; R.step = 0; R.state = 'raising'; R.timer = 0; R.autoT = 0; R.playerCd = 0; R.lift = 0; R.lastStepAt = 0; R.lastByStaff = false;
+  R.carId = (R.carId || 0) + 1;
+  let col = R.carColor; for (let i = 0; i < 8 && col === R.carColor; i++) col = REPAIR_CAR_COLORS[Math.floor(Math.random() * REPAIR_CAR_COLORS.length)];
+  R.carColor = col;
+}
+function doRepairStep(byStaff) {
+  const S = GAME.state; const R = GAME.repair; if (R.state !== 'ready' || !R.job) return false;
+  const tasks = R.job.tasks; const task = REPAIR_TASKS[tasks[R.step]]; if (!task) return false;
+  R.step++; R.lastStepAt = performance.now(); R.lastByStaff = !!byStaff;
+  if (byStaff) S.stats.staffRepairTasks = (S.stats.staffRepairTasks || 0) + 1; else S.stats.playerRepairTasks = (S.stats.playerRepairTasks || 0) + 1;
+  sfx.tone(byStaff ? 300 + R.step * 70 : 380 + R.step * 90, 0.07, 'triangle', 0.028, 0, 620);
+  floatText(`${task.icon} ${task.name} ✓ (${R.step}/${tasks.length})`, 'green', 0);
+  if (R.step >= tasks.length) completeRepair(byStaff);
+  HUD.dirty = true;
+  return true;
+}
+function completeRepair(byStaff) {
+  const S = GAME.state; const R = GAME.repair; const job = R.job;
+  const gross = repairPay(); const fee = supplierFeeFor(gross); const net = Math.round((gross - fee) * 100) / 100;
+  S.bank += gross - fee; S.totalEarned += gross;
+  addSupplierFee(fee);
+  S.stats.carwashRepairs = (S.stats.carwashRepairs || 0) + 1;
+  S.stats.repairIncome = (S.stats.repairIncome || 0) + gross;
+  if (byStaff) S.stats.staffRepairs = (S.stats.staffRepairs || 0) + 1;
+  addTodayRevenue('carwash', gross);
+  const hl = GAME.hourLedger.carwash || (GAME.hourLedger.carwash = { rev: 0, exp: 0, net: 0, openHours: 0, cogs: 0, wages: 0, purchases: 0 });
+  hl.rev += gross; hl.exp += fee; hl.supplier = (hl.supplier || 0) + fee; hl.net += gross - fee;
+  floatText('+' + fmtMoney(net) + ' 🔧 ' + (job ? job.name : 'Bil repareret') + ' ✓' + (byStaff ? ' · mekaniker' : ''), 'big', 0);
+  if (fee > 0) floatText('📦 Indkøber −30 %: −' + fmtMoney(fee), 'red', 0);
+  sfx.cash();
+  R.state = 'lowering'; R.timer = 0; R.autoT = 0; R.playerCd = 0;
+  HUD.dirty = true; updateHUD();
+  if (GAME.phoneOpen && (GAME.app === 'overview' || GAME.app === 'biz' || GAME.app === 'stock')) renderPhone();
+}
+function updateRepairStation(dt) {
+  if (!(dt > 0)) return;
+  const S = GAME.state; const R = GAME.repair; if (!R) return;
+  R.playerCd = Math.max(0, (R.playerCd || 0) - dt);
+  if (!S.owned.carwash) { if (R.state !== 'idle' || R.job || R.lift) resetRepairStation(); return; }
+  const hour = dayInfo(S.totalMinutes).hour; const open = DATA3D.isOpenAt(DATA3D.byId.carwash, hour);
+  if (R.state === 'raising') {
+    R.timer += dt; R.lift = repairEase(Math.min(1, R.timer / REPAIR_RAISE_SEC));
+    if (R.timer >= REPAIR_RAISE_SEC) { R.state = 'ready'; R.timer = 0; R.autoT = 0; R.playerCd = 0; R.lift = 1; }
+    return;
+  }
+  if (R.state === 'lowering') {
+    R.timer += dt; R.lift = 1 - repairEase(Math.min(1, R.timer / REPAIR_LOWER_SEC));
+    if (R.timer >= REPAIR_LOWER_SEC) {
+      R.state = 'idle'; R.job = null; R.autoT = 0; R.lift = 0; R.timer = REPAIR_ARRIVE_MIN + Math.random() * (REPAIR_ARRIVE_MAX - REPAIR_ARRIVE_MIN);
+    }
+    return;
+  }
+  if (!open) { if (R.state === 'ready') R.lift = 1; return; } // lukket: bilen bliver stående, til værkstedet åbner igen
+  if (R.state === 'idle') {
+    R.lift = 0; R.timer -= dt;
+    if (R.timer <= 0) startRepairJob();
+    return;
+  }
+  if (R.state === 'ready' && R.job) {
+    R.lift = 1;
+    if (repairMechanicCount() > 0) {
+      R.autoT = (R.autoT || 0) + dt; let guard = 0;
+      while (R.state === 'ready' && R.autoT >= REPAIR_MECH_STEP && guard++ < 4) { R.autoT -= REPAIR_MECH_STEP; doRepairStep(true); }
+    }
+  }
+}
+function repairPrompt() {
+  const S = GAME.state; const R = GAME.repair;
+  if (!S.owned.carwash) return null;
+  const hour = dayInfo(S.totalMinutes).hour;
+  if (!DATA3D.isOpenAt(DATA3D.byId.carwash, hour)) { const w = DATA3D.nextOpenHours(DATA3D.byId.carwash, hour); return { text: `🔧 Værkstedet har lukket – åbner om ${w} time${w === 1 ? '' : 'r'} (kl. ${fmtHM((hour + w) % 24, 0)})`, enabled: false }; }
+  if (R.state === 'idle') return { text: '🔧 Værkstedet er klar – venter på næste bil …', enabled: false };
+  if (R.state === 'raising') return { text: R.job ? `🔧 ${R.job.icon} ${R.job.name} – liften hæver bilen …` : '🔧 Liften hæver bilen …', enabled: false };
+  if (R.state === 'lowering') return { text: '🔧 Bilen er repareret ✓ – liften sænkes …', enabled: false };
+  if (R.state === 'ready' && R.job) {
+    const tasks = R.job.tasks; const idx = Math.min(R.step, tasks.length - 1); const task = REPAIR_TASKS[tasks[idx]] || { icon: '🔧', name: 'Reparer bil' };
+    return { text: `🔧 ${task.icon} ${task.name} (${Math.min(R.step + 1, tasks.length)}/${tasks.length}) – ${R.job.name} · +${fmtMoney(repairPay())}`, enabled: true };
+  }
+  return { text: '🔧 Værkstedet …', enabled: false };
+}
+function doRepair() {
+  const S = GAME.state; const R = GAME.repair;
+  if (!S.owned.carwash || R.state !== 'ready' || !R.job) return false;
+  if (R.playerCd > 0) { sfx.deny(); return false; }
+  const hour = dayInfo(S.totalMinutes).hour;
+  if (!DATA3D.isOpenAt(DATA3D.byId.carwash, hour)) { sfx.deny(); return false; }
+  R.playerCd = REPAIR_PLAYER_CD;
+  return doRepairStep(false);
 }
 function ratesFor(id, hour) {
   const S = GAME.state; const def = DATA3D.byId[id]; if (!S.owned[id]) return null;
@@ -621,11 +767,16 @@ function ratesFor(id, hour) {
     return { open, d, cap, rev: 0, baseRev: 0, bonusRev: 0, trickle: 0, bonus: incomeBonus(), supply: 1, flow: 0, wages: 0, cogs: 0, variable: 0, fixed: def.fixed, expenses: def.fixed, net: -def.fixed, autoRev: 0, physical: true, supplier: 0 };
   }
   if (def.perCar) {
-    const canDo = carwashCanWash(); const e = (open && canDo) ? carwashExpected(hour, false, 1) : { cars: 0, rev: 0, baseRev: 0, bonusRev: 0, cogs: 0 };
+    const canDo = carwashCanWash();
+    // Uden vaskeprodukter kan bilvasken ikke vaske biler – men en ansat Mekaniker reparerer stadig biler ved værkstedet
+    let e;
+    if (!open) e = { cars: 0, rev: 0, baseRev: 0, bonusRev: 0, cogs: 0, repairs: 0, repairRev: 0 };
+    else if (canDo) e = carwashExpected(hour, false, 1);
+    else { e = carwashExpected(hour, true, 1); e.cars = 0; e.baseRev = 0; e.bonusRev = 0; e.cogs = 0; e.rev = e.repairRev || 0; }
     const wages = Math.round(nEmp * DATA3D.EMPLOYEE_PROFIT_SHARE * e.rev * 100) / 100;
     const supplier = supplierFeeFor(e.rev); // indkøberens 30 % af salget
     const expenses = wages + e.cogs + supplier + def.fixed; const net = e.rev - expenses;
-    return { open, d, cap, rev: e.rev, baseRev: e.baseRev, bonusRev: e.bonusRev, trickle: 0, bonus: incomeBonus(), supply: canDo ? 1 : 0, flow: e.cars, cars: e.cars, wages, cogs: e.cogs, supplier, variable: e.cogs, fixed: def.fixed, expenses, net, autoRev: e.rev, perCar: true };
+    return { open, d, cap, rev: e.rev, baseRev: e.baseRev, bonusRev: e.bonusRev, repairRev: e.repairRev || 0, repairs: e.repairs || 0, trickle: 0, bonus: incomeBonus(), supply: canDo ? 1 : 0, flow: e.cars, cars: e.cars, wages, cogs: e.cogs, supplier, variable: e.cogs, fixed: def.fixed, expenses, net, autoRev: e.rev, perCar: true };
   }
   const supply = stockSupply(id); const bonus = incomeBonus();
   const flow = open ? (cap > 0.001 ? cap : DATA3D.PASSIVE_MANUAL_FACTOR) : 0;
@@ -674,8 +825,14 @@ function currentCtx() {
     interval: cwCarsPerHour > 0.05 ? DATA3D.SECONDS_PER_GAME_HOUR / cwCarsPerHour : 999,
     washTime: Math.max(4.0, 7.2 - 1.1 * Math.min(2, cwWashers)), carsPerHour: cwCarsPerHour, polish: carwashPolishAvailable(), dNorm: cwD
   };
+  // Bilvaskens værksted: 3D-visualet (bil, lift, gnister) følger denne visning
+  const RP = GAME.repair || freshRepairState();
+  const repair = {
+    owned: !!S.owned.carwash, open: carwash.open, state: RP.state, carId: RP.carId || 0, carColor: RP.carColor || '#f2c230', lift: RP.lift || 0,
+    spark: RP.state === 'ready' && (performance.now() - (RP.lastStepAt || 0) < 380), job: RP.job ? RP.job.id : null, step: RP.step || 0
+  };
   return {
-    player, unlocked: S.unlocked, owned, open, staff, hired, activeStaff, capacity, carwash,
+    player, unlocked: S.unlocked, owned, open, staff, hired, activeStaff, capacity, carwash, repair,
     lemonadeOpen: open.lemonade, lemonadeStaff: staff.lemonade || {}, lemonadeDemand: DATA3D.byId.lemonade.dNorm[hour]
   };
 }
@@ -694,14 +851,14 @@ function accrueHour(hour, dHours, offlineSim) {
       // Her i live-drift trækkes kun faste udgifter. Ved offline-beregning / skip nat simuleres de forventede biler.
       let rev = 0, cogs = 0, bonusRev = 0;
       if (offlineSim && r.open) {
-        const e = carwashExpected(hour, true, dHours); const cars = e.cars;
+        const e = carwashExpected(hour, true, dHours); const cars = e.cars; const repairs = e.repairs || 0;
         if (cars > 0) {
           for (const it of carwashReqItems()) st.items[it.id] = Math.max(0, (st.items[it.id] || 0) - cars * it.perCarQty);
           for (const it of carwashBonusItems()) { const have = Math.max(0, st.items[it.id] || 0); const bCars = Math.min(cars, have / it.perCarQty); if (bCars > 0) st.items[it.id] = Math.max(0, have - bCars * it.perCarQty); }
-          rev = e.rev; cogs = e.cogs; bonusRev = e.bonusRev;
-          S.stats.carwashCars = (S.stats.carwashCars || 0) + cars;
-          S.stats.bonusIncome = (S.stats.bonusIncome || 0) + bonusRev;
         }
+        rev = e.rev; cogs = e.cogs; bonusRev = e.bonusRev;
+        if (cars > 0) { S.stats.carwashCars = (S.stats.carwashCars || 0) + cars; S.stats.bonusIncome = (S.stats.bonusIncome || 0) + bonusRev; }
+        if (repairs > 0) { S.stats.carwashRepairs = (S.stats.carwashRepairs || 0) + repairs; S.stats.staffRepairs = (S.stats.staffRepairs || 0) + repairs; S.stats.repairIncome = (S.stats.repairIncome || 0) + e.repairRev; }
       }
       const fee = supplierFeeFor(rev); // indkøberens 30 % af bilvask-salget
       const net = rev - fee - r.fixed * dHours - cogs;
@@ -798,6 +955,7 @@ function simulateOffline(elapsedMs) {
   // leverancer, der stadig var på vej i 3D-verdenen, gøres færdige uden for skærmen
   for (const def of BIZ) { if (!S.owned[def.id]) continue; for (const o of stockOf(def.id).orders.slice()) { if (o.status === 'truck' || o.status === 'unloading') completeOrder(def.id, o.id, Math.max(o.eta, end)); } }
   S.totalMinutes = end; GAME.hourLedger = {}; GAME.lastHour = null;
+  resetRepairStation(); // værkstedet starter friskt med tom lift efter offline-beregningen
   refreshAllStockVisuals();
   if (typeof W3D !== 'undefined' && W3D.resetCarwash) W3D.resetCarwash();
   const supplierSpend = Math.round(((S.stats.supplierSpend || 0) - sp0) * 100) / 100;
@@ -845,6 +1003,7 @@ function skipNight() {
     }
   }
   S.totalMinutes = target; GAME.hourLedger = {}; GAME.lastHour = null;
+  resetRepairStation(); // værkstedet starter friskt om morgenen
   if (W3D.clearDeliveries) W3D.clearDeliveries();
   if (W3D.resetCarwash) W3D.resetCarwash();
   // Ryd lemonadekøen fra i nat, så morgenen starter friskt
@@ -1731,6 +1890,8 @@ function loadSaved() {
       S.stats.invPurchases = num(p.stats.invPurchases, 0); S.stats.cogsTotal = num(p.stats.cogsTotal, 0);
       S.stats.ordersPlaced = num(p.stats.ordersPlaced, 0); S.stats.wagesPaid = num(p.stats.wagesPaid, 0); S.stats.bonusIncome = num(p.stats.bonusIncome, 0);
       S.stats.supplierFees = num(p.stats.supplierFees, 0); S.stats.supplierSpend = num(p.stats.supplierSpend, 0); S.stats.supplierOrders = num(p.stats.supplierOrders, 0);
+      S.stats.carwashRepairs = num(p.stats.carwashRepairs, 0); S.stats.staffRepairs = num(p.stats.staffRepairs, 0); S.stats.repairIncome = num(p.stats.repairIncome, 0);
+      S.stats.playerRepairTasks = num(p.stats.playerRepairTasks, 0); S.stats.staffRepairTasks = num(p.stats.staffRepairTasks, 0);
     }
     GAME.orderSeq = Math.max(1, maxOrder + 1);
     if (p.milestones) for (const m of DATA3D.MILESTONES) if (p.milestones[m.id]) S.milestones[m.id] = true;
@@ -1750,6 +1911,7 @@ function resetGame() {
   GAME.specialKey = null; GAME.specialActive = undefined; GAME.specialPreviewKey = null; hideSpecialBanner();
   GAME.staffAI = { maker: { cd: 0, hintCd: 0 }, seller: { cd: 0 } };
   GAME.supplierAcc = 0; GAME.supplierWarnAt = 0; GAME.supplierBlockedUntil = 0;
+  GAME.repair = freshRepairState();
   for (const b of BIZ) W3D.setOwned(b.id, false);
   for (const b of W3D.buildingList) { b.empSig = ''; for (const e of b.empNpcs) b.interior.remove(e.p.group); b.empNpcs = []; for (const c of b.custNpcs) b.interior.remove(c.p.group); b.custNpcs = []; if (b.doorOpen) toggleDoor(b); }
   if (W3D.initLemonade) W3D.initLemonade(); // rydder kunder, ansatte-NPC'er og den fysiske bod (kasser/blender/glas)
@@ -1825,7 +1987,7 @@ function phoneBizHTML() {
       const sc = stockStatusCounts(def);
       const statusTxt = on ? (cap > 0.001 ? `Åben · ${emp} ansat` : 'Åben · ingen ansatte') : 'Lukket nu';
       const stBadge = sc.red ? `<span class="pill red">📦 ${sc.red} mangler</span>` : sc.yellow ? `<span class="pill yellow">📦 ${sc.yellow} lave</span>` : `<span class="pill green">📦 OK</span>`;
-      const extra = def.id === 'lemonade' ? ` · 🍋 +${fmtPct(bonusPct())} %` : def.id === 'carwash' ? ' · 🚗 $120/bil' : '';
+      const extra = def.id === 'lemonade' ? ` · 🍋 +${fmtPct(bonusPct())} %` : def.id === 'carwash' ? ' · 🚗 $120/bil · 🔧 $100/fiks' : '';
       html += `<div class="biz-row owned">
         <span class="bi-ico" style="background:${def.color}22;border-color:${def.color}66">${def.icon}</span>
         <div class="bi-main"><b>${def.name}</b><small><span class="dot ${on ? 'dot-open' : 'dot-closed'}"></span>${statusTxt} · ${DATA3D.hoursText(def)} ${stBadge}</small><small>${def.id === 'lemonade' ? '<b style="color:#8ff0b5">sælges som glas</b> – prisen pr. glas følger efterspørgslen' : `<b style="color:${avg >= 0 ? '#8ff0b5' : '#ff9aa8'}">${fmtSigned(avg)}/time</b> i snit`}${extra}${next && next.goal.biz === def.id ? ' · 🎯 næste mål' : ''}</small></div>
@@ -1953,7 +2115,7 @@ function phoneStockHTML() {
   let html = `<div class="ph-card ph-slim"><h3>📦 Lager</h3>${bizChipsHTML('data-sbiz-stock', bizId, (d) => { const c = stockStatusCounts(d); return c.red ? ' 🔴' + c.red : (c.yellow ? ' 🟡' + c.yellow : ''); })}<div class="sub-tabs"><button type="button" class="sub-tab ${tab === 'supplies' ? 'active' : ''}" data-stocktab="supplies">📦 Supplies</button><button type="button" class="sub-tab ${tab === 'upgrades' ? 'active' : ''}" data-stocktab="upgrades">🏗️ Lageropgraderinger</button></div></div>`;
   if (tab === 'upgrades') return html + stockUpgradesHTML(bizId, def, st);
   const cap = stockCapacityOf(bizId); const usedQty = stockTotalQty(bizId); const free = stockFree(bizId);
-  if (def.perCar) html += `<div class="ph-card cw-info"><p style="margin:0">🚗 <b>Bilvask:</b> hver bil giver <b>${fmtMoney(Math.round(def.perCar.revenue * incomeBonus() * 100) / 100)}</b>, når den er vasket. De 3 faste varer bruges pr. bil – og bonusvarer (valgfrie) sælges også pr. bil og giver deres bonus med det samme.</p></div>`;
+  if (def.perCar) html += `<div class="ph-card cw-info"><p style="margin:0">🚗 <b>Bilvask:</b> hver bil giver <b>${fmtMoney(Math.round(def.perCar.revenue * incomeBonus() * 100) / 100)}</b>, når den er vasket. De 3 faste varer bruges pr. bil – og bonusvarer (valgfrie) sælges også pr. bil og giver deres bonus med det samme. <b>🔧 Værksted:</b> Gå hen til reparationsstationen (den blå lift med bilen og den orange ring foran motoren) og reparer biler for <b>${fmtMoney(repairPay())} pr. fiks</b> – tryk <b>E</b> for hver opgave (olie, dæk, batteri, bremser, tændrør, køler m.m.). En ansat <b>Mekaniker</b> klarer reparationerne automatisk – også når du er væk eller sover.</p></div>`;
   if (bizId === 'lemonade') html += `<div class="ph-card cw-info"><p style="margin:0">🍋 <b>Lemonadebod:</b> <b>hylden bag boden er dit lager</b> – 10 citroner, 6 vand og 8 glas pr. kasse (bonusvarer: 8 pr. kasse). Leveringsfyren sætter nye kasser direkte på hylden. Lav selv lemonaden bag boden: <b>højre klik</b> på en kasse på hylden åbner den direkte på hylden (venstre klik tager en vare ud), eller tag hele kassen med venstre klik. Læg 1 citron + 1 vand (+ bonusser) i en blender, blend → <b>4 portioner</b> lemonade, hæld op i glassene på bakken og sælg glasset med <b>E</b> til kunden. Bonusvarer i kanden gælder alle 4 glas. Under <b>🏗️ Lageropgraderinger</b> kan du købe flere glaspladser (${fmtMoney(KIT_TRAY_COST)} pr. stk.) og en ekstra blender (${fmtMoney(KIT_BLENDER_COST)}). <b>Ansatte:</b> Produktionsmedarbejderen sætter glas klar, blander 1 citron + 1 vand og hælder op i glassene, og Salgsmedarbejderen sælger de færdige glas til kunderne (samme pris, som når du selv sælger med E – men din +2 %-salgsbonus er kun for dine egne salg).</p><p style="margin:6px 0 0">${lemonSpecialPhoneText()}</p></div>`;
   html += `<div class="stock-line"><span>Kapacitet <b>${NF0.format(Math.round(usedQty))} / ${NF0.format(cap)}</b></span><span>Ledig plads <b>${NF0.format(Math.max(0, Math.floor(free)))}</b></span></div><div class="sr-bar big"><i style="width:${Math.min(100, usedQty / cap * 100).toFixed(1)}%"></i></div>`;
   html += `<div class="sect-title">Skal have · 3 faste varer</div>`;
@@ -2202,7 +2364,7 @@ function showHelpModal() {
       <li><span>🚪</span><div><b>Interager med E:</b> Åbn og luk døre, køb virksomheder ved døren, betjen kassen/computeren/maskinen ved den gyldne ring, og tal med medarbejdere og kunder.</div></li>
       <li><span>🍋</span><div><b>Lemonadeboden – lav din egen lemonade:</b> Hylden bag boden er dit <b>lager</b> (10 citroner, 6 vand og 8 glas pr. kasse; bonusvarer 8 pr. kasse). <b>Venstre museklik</b> bruges til alt fysisk: tag en kasse fra hylden → sæt den ned (på disken eller fortovet) → åbn den → tag en citron, en vandflaske eller et glas. <b>Højre klik</b> på en kasse på hylden åbner den direkte på hylden – så kan du tage varer ud med venstre klik uden at flytte kassen (højre klik igen lukker den). Sæt glasset på <b>bakken</b> ved blenderen (4 pladser fra start), læg <b>1 citron + 1 vand</b> (og gerne bonusvarer) i blenderen → <b>Blend</b> → <b>4 portioner</b> lemonade → <b>Hæld op i glas</b> (ét glas pr. klik). Bonusvarer i kanden gælder alle 4 glas. I telefonen under <b>📦 Lager → 🏗️ Lageropgraderinger</b> kan du købe flere glaspladser ($50 pr. stk., op til 8) og en <b>ekstra blender</b> til $500, som spawner på disken ved siden af den første. <b>⚡ Specialminut:</b> Hvert 10. minut (rigtig tid) kommer et specialminut på 1 minut, hvor én kombination af to bonusvarer giver <b>2× pris</b> pr. glas. Kombinationen afsløres allerede <b>30 sekunder før</b> med et lille banner i toppen og en toast – og når minuttet starter, vises den stort på skærmen og bliver så mindre og bliver i toppen, indtil minuttet er slut. Specialminutter starter <b>ikke om natten eller tæt på lukketid</b> – de udskydes til næste gang, boden har åbent. <b>Ansatte i boden:</b> Produktionsmedarbejderen sætter tomme glas på bakken, blander 1 citron + 1 vand og hælder op i glassene – og Salgsmedarbejderen sælger de færdige glas til kunderne ved disken (samme pris som dit eget E-salg, men +2 %-salgsbonussen er kun for dine egne salg). De bruger kun råvarer, der faktisk er på lager – mangler der noget, siger de til. Når et glas er fyldt, sælger du det med <b>E</b>, når en kunde står ved disken. Leveringsfyren bærer nye kasser fra lastbilen direkte op på hylden.<br>I dine andre virksomheder kan du stadig arbejde selv ved den gyldne ring med <b>E</b>.<br><b>Salgsbonus:</b> Hvert lemonade, du selv sælger, øger din indkomst med <b>+2 %</b> – for altid! Bonussen lægges sammen (10 salg = +20 %, 50 salg = +100 %) og gælder både salg, automatisk omsætning og manuelt arbejde i alle virksomheder.</div></li>
       <li><span>📱</span><div><b>Telefonen (P):</b> Køb nye virksomheder, administrer medarbejdere og lager, se milepæle og overblik.</div></li>
-      <li><span>🚗</span><div><b>Bilvask (drive-in):</b> Biler kører selv ind gennem <b>porten</b> i facaden, vaskes i hallen og kører ud bagom. <b>Hver bil giver $120</b> – du skal ikke trykke på nogen knap. Der bruges 1 Bilshampoo, 2 Vand og 1 Glasrens pr. bil (alle $10/enhed). <b>Bonusvarer</b> (valgfrie, f.eks. Polermiddel +$24) sælges også pr. bil og giver deres bonus med det samme, så længe der er nok på lager. Flere bilvaskere gør bilen færdig hurtigere, og mere personale giver flere biler i timen.</div></li>
+      <li><span>🚗</span><div><b>Bilvask (drive-in):</b> Biler kører selv ind gennem <b>porten</b> i facaden, vaskes i hallen og kører ud bagom. <b>Hver bil giver $120</b> – du skal ikke trykke på nogen knap. Der bruges 1 Bilshampoo, 2 Vand og 1 Glasrens pr. bil (alle $10/enhed). <b>Bonusvarer</b> (valgfrie, f.eks. Polermiddel +$24) sælges også pr. bil og giver deres bonus med det samme, så længe der er nok på lager. Flere bilvaskere gør bilen færdig hurtigere, og mere personale giver flere biler i timen.<br><b>🔧 Værksted / reparationsstation:</b> I venstre side af vaskehallen står en blå to-søjlet lift med en bil med åben motorhjelm. Gå hen til den <b>orange ring</b> foran motoren og tryk <b>E</b>: hver bil har en tilfældig reparationsopgave med <b>3 forskellige ting</b> (fx Skift olie, Skift luftfilter, Skift tændrør · Skift bremseklodser, Skift dæk, Skift støddæmper · Skift batteri, Skift generator, Fiks lygter · Fiks køler, Fiks varmeapparat, Skift rem · Fiks udstødning, Skift kobling, Skift rem · Fiks lygter, Skift viskerblade, Skift dæk m.fl.). Hvert E-tryk klarer én opgave, og når bilen er færdig, får du <b>$100</b> (× salgsbonus). En ansat <b>Mekaniker</b> (plads 5, $2.500) klarer selv opgaverne automatisk – også i offline-beregningen og når du skipper natten. Indkøberens 30 % gælder også reparationsindtægten.</div></li>
       <li><span>👥</span><div><b>Medarbejdere (låses op, når du har fået $1.000):</b> Hver virksomhed har en fast række <b>nummererede pladser</b> efter virksomhedens egne roller: nr. 1 koster <b>$500</b>, nr. 2 $1.000, nr. 3 $1.500 osv. Der er kun to knapper: <b>Ansæt</b> og <b>Fyr</b> (gratis – pladsen kan genansættes til samme pris). Alle arbejder hele åbningstiden. <b>Løn:</b> Ingen timeløn – hver ansat får <b>2 % af virksomhedens daglige indtjening</b> (alt, hvad virksomheden tjener i dag, også bonusvarer). Beløbet vises som <b>"Skyldig løn"</b>, og du kan ikke bruge penge, så kontoen kommer under det. Lønnen udbetales automatisk ved midnat (eller når du bruger "Gem & skip natten").</div></li>
       <li><span>📦</span><div><b>Lager & indkøb:</b> Under <b>📦 Lager</b> er der to faner: <b>📦 Supplies</b> og <b>🏗️ Lageropgraderinger</b>. Hver virksomhed har <b>3 faste varer</b>, som driften kræver, plus <b>6 bonusvarer</b> (valgfrie), der sælges automatisk med virksomhedens salg og giver et fast bonusbeløb pr. solgt enhed. Vælg antal i det lille felt og tryk den store <b>Bestil</b>-knap – pengene trækkes straks, og lastbilen leverer efter ${DATA3D.STOCK_DELIVERY_MINUTES} spilminutter ved <b>LAGER</b>-området. Der er <b>ingen auto-genbestilling</b> som standard – du bestiller selv, medmindre du ansætter en <b>Indkøber</b> (se nedenfor). Grøn = god, gul = lavt lager, rød = næsten tom, grå = udsolgt. Ved lave faste varer vises en advarsel øverst til højre i 10 sekunder. Lageropgraderinger giver +25 % kapacitet pr. niveau (4 niveauer).</div></li>
       <li><span>📦</span><div><b>Indkøber (supplier) – til hele imperiet:</b> Under <b>👥 Personale</b> kan du ansætte en indkøber for <b>$2.000</b>. Han køber automatisk de <b>3 faste varer</b> ind i alle dine virksomheder, når lageret er ved at løbe tør (bonusvarer køber han ikke – dem bestiller du selv). I stedet for timeløn tager han <b>30 % af hvert salg</b> – lemonadesalg, bilvask, manuelt arbejde og den løbende timeindtægt. Gebyret trækkes direkte ved hvert salg, og du kan se dagens gebyr og indkøb under Personale og i Oversigt. Mangler han penge (fx fordi der skal være til skyldig løn), siger han til og prøver igen, så snart der kommer penge ind. Du kan fyre ham igen med ét klik – allerede bestilte varer kommer stadig.</div></li>
@@ -2278,6 +2440,9 @@ W3D.hooks = {
     return { text: `${def.manualName} · +${fmtMoney(val)}`, enabled: true };
   },
   doManualWork: (id) => manualWork(id),
+  // ---- Bilvaskens reparationsstation: E ved den orange ring foran motoren ----
+  getRepairPrompt: () => repairPrompt(),
+  doRepair: () => doRepair(),
   // ---- Lemonadebod: fysisk lager, kasser, blender og glas (venstre klik) ----
   kitView: () => kitView(),
   kitPrompt: (t) => kitPrompt(t),
@@ -2371,6 +2536,7 @@ function update(dt, t, clockDt) {
   }
   if (!GAME.modalOpen) updateLemonadeStaffAI(clockDt); // Salgs- og Produktionsmedarbejderen arbejder fysisk bag boden
   if (!GAME.modalOpen) updateSupplier(clockDt); // Indkøberen (supplier) holder lageret fyldt i alle dine virksomheder
+  if (!GAME.modalOpen) updateRepairStation(clockDt); // Bilvaskens værksted: biler, lift og Mekaniker-reparationer
   updateLemonadeSpecial(); // specialminut hvert 10. minut (banner, toast, lyd)
   W3D.ctx = currentCtx();
   // player controls only when no overlay

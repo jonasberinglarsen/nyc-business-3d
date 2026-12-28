@@ -247,9 +247,10 @@ INT.carwash = function (b) {
   wallOnLeft(b, mkPoster('CAR WASH', '#38bdf8', '#06263f', 0.9, 0.6, 'VI VASKER BYEN REN'), 1.2, 2.35);
   addCeilLight(b, 0, 3.2, 2.0, 0.5, '#f4fbff');
 
-  // ---- wash bays (back-left) ----
+  // ---- wash bay (back-center) – den levende drive-in-bås, hvor bilerne kører ind ----
   const wetM = M('#41647a', { roughness: 0.18, metalness: 0.25 });
-  for (const bx of [-4.15, -0.65]) {
+  {
+    const bx = -0.65;
     b.interior.add(box(3.3, 0.03, 6.0, wetM, bx, 0.02, 9.8, false, true));
     // floor drain
     b.interior.add(box(3.0, 0.035, 0.18, M('#1f2b33', { metalness: 0.6, roughness: 0.4 }), bx, 0.025, 7.2, false, false));
@@ -270,15 +271,55 @@ INT.carwash = function (b) {
     const topBrush = new T.Mesh(new T.CylinderGeometry(0.32, 0.32, 2.2, 14), brushMat);
     topBrush.rotation.z = Math.PI / 2; topBrush.position.set(bx, 2.95, 8.85); b.interior.add(topBrush);
     b.anim.push({ mesh: topBrush, spin: 1.8 });
-    // fast udstillingsbil i venstre bås (højre bås er den levende drive-in-bås, hvor bilerne kører ind)
-    if (bx < -2) {
-      const car = mkVehicle('sedan', '#38bdf8'); car.scale.setScalar(0.82); car.position.set(bx, 0.03, 10.2); car.rotation.y = Math.PI / 2; b.interior.add(car);
-      addLocalCollider(b, bx - 1.05, bx + 1.05, 8.2, 12.2, { tag: 'prop' });
-    }
     // high pressure reel on wall
     placeProp(b, mkFurn('hose', '#cbd5e1'), bx - 1.9, 8.0, 0, 0, 0);
     wallOnBack(b, mkPoster('HØJTRYK', '#0b2545', '#7dd3fc', 0.8, 0.5, 'PAS PÅ VANDET'), 0, 3.0);
   }
+
+  // ---- reparationsstation / værksted (back-left): to-søjlet lift, bil med åben motorhjelm, værktøj, dæk og olietønder ----
+  const repairX = -4.15, repairZ = 10.55;
+  const liftM = M('#1f86c9', { roughness: 0.4, metalness: 0.35 }), liftDark = M('#155e94', { roughness: 0.45, metalness: 0.35 });
+  for (const sx of [-1.24, 1.24]) {
+    b.interior.add(box(0.2, 3.05, 0.3, liftM, repairX + sx, 1.52, repairZ));       // blå lift-søjle
+    b.interior.add(box(0.52, 0.12, 0.58, liftDark, repairX + sx, 0.06, repairZ));  // fod
+    b.interior.add(box(0.34, 0.38, 0.4, liftDark, repairX + sx, 0.86, repairZ));   // løftervogn
+  }
+  b.interior.add(box(2.68, 0.14, 0.22, liftDark, repairX, 3.08, repairZ));         // topbjælke
+  const liftGrp = new T.Group(); liftGrp.position.set(repairX, 0, repairZ); b.interior.add(liftGrp);
+  for (const sx of [-0.94, 0.94]) for (const sz of [-0.82, 0.82]) liftGrp.add(box(0.72, 0.1, 0.16, M('#f59e0b', { roughness: 0.45, metalness: 0.25 }), sx, 0.33, sz)); // gule løftearme
+  // gnister ved motorarbejde (vises kort, når der trykkes E / mekanikeren arbejder)
+  const sparkG = new T.Group(); sparkG.position.set(0, 1.4, -0.95); liftGrp.add(sparkG); sparkG.visible = false;
+  const sparkCols = ['#ffd23f', '#ff8c1a', '#fff3c4'];
+  for (let i = 0; i < 5; i++) { const sp = new T.Mesh(new T.SphereGeometry(0.035, 6, 4), MB(sparkCols[i % 3])); sp.position.set(Math.sin(i * 2.1) * 0.24, (i % 3) * 0.07 - 0.03, Math.cos(i * 1.7) * 0.2); sparkG.add(sp); }
+  b.repairLift = { group: liftGrp, x: repairX, z: repairZ, car: null, carId: 0, spark: sparkG };
+  b.repairSpot = { x: repairX, z: 7.55 };
+  // rødt værktøjsskab til venstre (som på billedet)
+  const cab = new T.Group();
+  cab.add(box(0.52, 1.12, 1.05, M('#c02626', { roughness: 0.45, metalness: 0.2 }), 0, 0.64, 0));
+  for (let i = 0; i < 4; i++) { cab.add(box(0.03, 0.02, 0.98, M('#7f1d1d', { roughness: 0.5 }), 0.27, 0.26 + i * 0.24, 0)); cab.add(box(0.035, 0.035, 0.34, M('#e5e7eb', { metalness: 0.6, roughness: 0.3 }), 0.285, 0.36 + i * 0.24, 0)); }
+  cab.add(box(0.54, 0.055, 1.07, M('#1f2937', { roughness: 0.6 }), 0, 1.22, 0));
+  cab.add(box(0.06, 0.9, 1.07, M('#9ca3af', { roughness: 0.4, metalness: 0.6 }), -0.28, 0.66, 0));
+  placeProp(b, cab, -5.82, 8.35, 0, 0.62, 1.1);
+  wallOnLeft(b, mkPoster('VÆRKSTED', '#7f1d1d', '#fff3dc', 0.95, 0.62, 'REPARATION · $100'), 8.2, 2.0);
+  wallOnBack(b, mkPoster('MOTOR', '#111827', '#ffd23f', 0.95, 0.55, 'OLIE · DÆK · BREMSER'), repairX, 2.95);
+  // dækstakke i venstre hjørne
+  const tireM = M('#15181d', { roughness: 0.9 }), hubM = M('#9ca3af', { metalness: 0.6, roughness: 0.35 });
+  for (let i = 0; i < 4; i++) { const ty = 0.11 + i * 0.21; b.interior.add(cyl(0.34, 0.34, 0.19, tireM, -5.78, ty, 11.9, 16)); if (i === 3) b.interior.add(cyl(0.16, 0.16, 0.02, hubM, -5.78, ty + 0.105, 11.9, 12)); }
+  for (let i = 0; i < 2; i++) b.interior.add(cyl(0.34, 0.34, 0.19, tireM, -5.7, 0.11 + i * 0.21, 12.52, 16));
+  addLocalCollider(b, -6.12, -5.42, 11.54, 12.88, { tag: 'prop' });
+  // olietønder til højre for liften
+  const barrelCols = [['#b91c1c', '#7f1d1d'], ['#334155', '#1e293b']];
+  [[-2.72, 8.62], [-2.72, 9.24]].forEach(([bx, bz], i) => {
+    const bc = barrelCols[i % 2];
+    b.interior.add(cyl(0.27, 0.27, 0.86, M(bc[0], { roughness: 0.55, metalness: 0.25 }), bx, 0.43, bz, 16));
+    b.interior.add(cyl(0.275, 0.275, 0.06, M(bc[1], { roughness: 0.5, metalness: 0.3 }), bx, 0.3, bz, 16));
+    b.interior.add(cyl(0.275, 0.275, 0.06, M(bc[1], { roughness: 0.5, metalness: 0.3 }), bx, 0.64, bz, 16));
+    b.interior.add(cyl(0.06, 0.06, 0.04, M('#9ca3af', { metalness: 0.6, roughness: 0.3 }), bx, 0.87, bz + 0.12, 8));
+  });
+  addLocalCollider(b, -3.02, -2.42, 8.32, 9.54, { tag: 'prop' });
+  // man kan ikke gå ind i bilen/liften – men kan stå lige foran motorhjelmen og trykke E
+  addLocalCollider(b, repairX - 1.32, repairX + 1.32, 8.32, 12.82, { tag: 'prop' });
+  addCeilLight(b, repairX, 9.6, 1.8, 0.5, '#ffe9c0');
   // soap dispenser shelf between bays
   placeProp(b, mkShelf(0.9, 1.5, 0.35, 3, ['#38bdf8', '#e2e8f0', '#f59e0b', '#38bdf8'], { frame: '#94a3b8' }), -2.4, 11.9, 0, 0.9, 0.4);
 
@@ -368,14 +409,60 @@ INT.carwash = function (b) {
     patrol: [{ x: -2.45, z: 8.3, rot: 160, pause: 'spray' }, { x: 1.05, z: 8.3, rot: 200, pause: 'spray' }, { x: 1.0, z: 11.7, rot: 250, pause: 'spray' }, { x: 2.9, z: 6.2, rot: 90, pause: 'spray' }],
     clean: [{ x: -2.6, z: 4.7 }, { x: 2.5, z: 5.2 }, { x: 2.0, z: 1.4 }, { x: 4.2, z: 4.3 }],
     manage: [{ x: -1.6, z: 4.6, rot: 200 }, { x: 2.0, z: 5.4, rot: 90 }, { x: -3.0, z: 1.4, rot: 0 }],
+    spark: [{ x: -4.62, z: 7.9, rot: 0 }], // mekanikeren står foran motorhjelmen og arbejder ved liften
     break: { x: 3.4, z: 11.0, rot: 0 },
     customers: [{ x: -2.0, z: 2.8 }, { x: -4.0, z: 1.2 }, { x: 2.2, z: 1.2 }, { x: 0.2, z: 4.2 }],
     counterFront: { x: -4.0, z: 1.4, rot: 0 }
   };
-  b.roleSpots = { washer: 'patrol', interior: 'clean', cashier: 'counter', maintenance: 'patrol', manager: 'manage' };
+  b.roleSpots = { washer: 'patrol', interior: 'clean', cashier: 'counter', maintenance: 'spark', manager: 'manage' };
   // kørebane for levende biler (interiør-lokale koordinater): udefra og ind i højre bås, ud bagom
   b.carwashLane = { x: -0.65, startZ: -6.6, bayZ: 9.35, exitZ: 22.0 };
 };
+// Klassisk bil til værkstedet: lang motorhjelm med ÅBEN hjelm, synligt motorrum, krom og hjul.
+// Laves med samme simple kasser/cylindre som resten af spillet (modellen er i lokal x-retning med næsen mod +x;
+// world3d roterer den og sætter den på liften).
+function mkRepairCar(bodyColor) {
+  const g = new T.Group();
+  const paint = M(bodyColor || '#f2c230', { roughness: 0.32, metalness: 0.35 });
+  const dark = M('#1e242c', { roughness: 0.65, metalness: 0.25 });
+  const chrome = M('#cbd5e1', { roughness: 0.22, metalness: 0.85 });
+  const glassM = M('#16212c', { roughness: 0.18, metalness: 0.35 });
+  // chassis / underkasse
+  g.add(box(4.15, 0.42, 1.78, paint, 0, 0.62, 0));
+  // for- og bagskærme (klassisk løftet form langs motorhjelmen)
+  for (const sz of [-0.76, 0.76]) g.add(box(2.25, 0.34, 0.28, paint, 1.0, 0.9, sz));
+  // kabine bagest
+  g.add(box(1.85, 0.5, 1.7, paint, -0.95, 1.02, 0));
+  g.add(box(1.55, 0.36, 1.62, glassM, -0.9, 1.17, 0));
+  g.add(box(1.75, 0.1, 1.66, paint, -0.95, 1.38, 0));
+  for (const sz of [-0.82, 0.82]) g.add(box(0.08, 0.42, 0.06, paint, -0.18, 1.14, sz));
+  // motorrum (åbent)
+  g.add(box(1.95, 0.06, 1.6, dark, 1.02, 0.79, 0));
+  g.add(box(1.85, 0.26, 1.28, M('#20252d', { roughness: 0.75 }), 1.02, 0.92, 0));
+  g.add(box(1.05, 0.28, 0.52, M('#3b4250', { roughness: 0.55, metalness: 0.35 }), 1.0, 1.12, 0)); // motorblok
+  g.add(cyl(0.24, 0.24, 0.11, chrome, 1.08, 1.3, 0, 14)); // luftfilter
+  for (const sz of [-0.31, 0.31]) g.add(box(0.86, 0.07, 0.16, M('#b91c1c', { roughness: 0.45, metalness: 0.2 }), 1.0, 1.28, sz)); // ventildæksler
+  g.add(box(0.34, 0.24, 0.24, M('#1f2937', { roughness: 0.7 }), 0.45, 1.17, 0.46)); // batteri
+  g.add(box(0.12, 0.06, 0.12, M('#f59e0b', { roughness: 0.5 }), 0.45, 1.32, 0.46));
+  g.add(box(0.2, 0.42, 1.1, M('#8d99a8', { roughness: 0.5, metalness: 0.4 }), 1.86, 0.95, 0)); // køler
+  // åben motorhjelm – hængslet ved forruden og løftet op
+  const hood = new T.Group(); hood.position.set(0.04, 1.1, 0); hood.rotation.z = 0.98; g.add(hood);
+  hood.add(box(2.05, 0.06, 1.56, paint, 0.98, 0, 0));
+  hood.add(box(1.85, 0.025, 1.38, dark, 0.98, -0.045, 0));
+  // front: kølergrill, kofanger, lygter
+  g.add(box(0.1, 0.28, 1.08, chrome, 2.1, 0.82, 0));
+  for (let i = 0; i < 6; i++) g.add(box(0.03, 0.24, 0.08, dark, 2.16, 0.82, -0.45 + i * 0.18));
+  g.add(box(0.18, 0.17, 1.82, chrome, 2.14, 0.5, 0));
+  for (const sz of [-0.68, 0.68]) g.add(box(0.08, 0.2, 0.26, MB('#fff3c4'), 2.11, 0.9, sz));
+  // bagende: baglygter + kofanger
+  for (const sz of [-0.68, 0.68]) g.add(box(0.08, 0.16, 0.28, MB('#ff3b3b'), -2.09, 0.82, sz));
+  g.add(box(0.16, 0.16, 1.82, chrome, -2.12, 0.52, 0));
+  // sidespejle
+  for (const sz of [-1.0, 1.0]) g.add(box(0.12, 0.08, 0.16, chrome, 0.0, 1.08, sz));
+  // hjul
+  for (const sx of [-1.32, 1.32]) for (const sz of [-0.86, 0.86]) { const w = mkWheel(0.34, 0.24); w.position.set(sx, 0.34, sz); g.add(w); }
+  return g;
+}
 // miniature helper for a hose reel
 function mkFurn(kind, color) {
   const g = new T.Group();

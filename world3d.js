@@ -449,6 +449,16 @@ async function buildPlayableBuildings(step) {
     scene.add(b.interior);
     // interior + facade shell + furnishing
     INT[spec.themeFn](b);
+    // ---- Bilvask: reparationsstation / værksted (E ved den orange ring foran motoren) ----
+    if (b.repairSpot) {
+      const rp = b.repairSpot; const wr = new T.Group(); const ringM = MB('#ffb347', { transparent: true, opacity: 0.85 }); const ring = new T.Mesh(new T.TorusGeometry(0.55, 0.035, 6, 24), ringM); ring.rotation.x = Math.PI / 2; ring.position.y = 0.035; wr.add(ring); wr.position.set(rp.x, 0, rp.z); b.interior.add(wr);
+      b.repairRing = { group: wr, mat: ringM, x: rp.x, z: rp.z };
+      b.repairInteract = addInteractable({
+        building: b, lx: rp.x, ly: 1.2, lz: rp.z, radius: 3.0, tag: 'repair',
+        prompt: function () { return W3D.hooks.getRepairPrompt ? W3D.hooks.getRepairPrompt() : null; },
+        action: function () { if (W3D.hooks.doRepair) W3D.hooks.doRepair(); }
+      });
+    }
     // ---- personalerum (kun for medarbejdere) + fysisk lagerområde med hylder/paller ----
     const bp = b.workSpots && b.workSpots.break;
     b.staffZones = bp ? [{ x0: bp.x - 1.6, x1: bp.x + 1.6, z0: bp.z - 1.6, z1: bp.z + 1.6, label: 'Personalerum' }] : [];
@@ -1033,7 +1043,7 @@ function updateEmployee(b, e, dt, t) {
     if (e.mode === 'work') {
       e.p.group.rotation.y = e.rot;
       posePerson(e.p, dt, 0, e.pauseAction, t);
-      if (e.breakTimer <= 0 && b.workSpots.break) {
+      if (e.breakTimer <= 0 && b.workSpots.break && !(e.role && e.role.id === 'maintenance')) { // mekanikeren bliver ved liften
         e.mode = 'tobreak'; e.bp = b.workSpots.break;
         if (e.variant == null) { e.variant = Math.random() * 0.8 - 0.4; e.vz = Math.random() * 0.6 - 0.3; }
       }
@@ -1135,6 +1145,18 @@ W3D.updateInteriors = function (dt, t, ctx) {
       const active = ctx.owned[b.id] && ctx.open[b.id];
       b.workRing.group.visible = active;
       if (active) { b.workRing.group.rotation.y += dt * 1.2; b.workRing.mat.opacity = 0.55 + 0.35 * Math.sin(t * 3 + b.cx); b.workRing.group.position.y = 0.03 + 0.02 * Math.sin(t * 2.5); }
+    }
+    // Bilvaskens værksted: orange ring foran motoren lyser, når stationen er åben
+    if (b.repairRing) {
+      const rv = ctx.repair || {}; const active = !!(rv.owned && rv.open);
+      b.repairRing.group.visible = active;
+      if (active) {
+        const ready = rv.state === 'ready';
+        b.repairRing.group.rotation.y += dt * (ready ? 2.2 : 1.2);
+        b.repairRing.mat.opacity = 0.55 + 0.35 * Math.sin(t * (ready ? 5 : 2.2) + b.cx);
+        b.repairRing.group.scale.setScalar((ready ? 1.08 : 0.92) + 0.05 * Math.sin(t * 2.5));
+        b.repairRing.group.position.y = 0.03 + 0.02 * Math.sin(t * 2.5);
+      }
     }
     // animations
     for (const a of b.anim) { if (a.spin) a.mesh.rotation.y += a.spin * dt; }
@@ -1515,13 +1537,39 @@ W3D.resetCarwash = function () {
   if (b.portGate) { b.portGate.target = 0; b.portGate.open = 0; b.portGate.panel.position.y = 0; if (b.portGate.collider) b.portGate.collider.off = false; }
   if (b.rearGate) { b.rearGate.target = 0; b.rearGate.open = 0; b.rearGate.panel.position.y = 0; if (b.rearGate.collider) b.rearGate.collider.off = false; }
   if (b.washFx) b.washFx.group.visible = false;
+  resetRepairVisual(b);
 };
+// ---- værkstedets 3D-visual: bil på lift, løftehøjde og gnister (tilstanden styres af game3d via ctx.repair) ----
+const REPAIR_LIFT_Y = 0.8; // hvor højt bilen løftes (meter)
+function resetRepairVisual(b) {
+  const rp = b && b.repairLift; if (!rp) return;
+  if (rp.car) { rp.group.remove(rp.car); rp.car = null; }
+  rp.carId = 0; rp.group.position.y = 0; if (rp.spark) rp.spark.visible = false;
+}
+function updateRepairVisual(dt, t, ctx) {
+  const b = W3D.buildings.carwash; if (!b || !b.repairLift) return;
+  const rp = b.repairLift; const rv = ctx.repair || { owned: false, state: 'idle', carId: 0, lift: 0 };
+  const wantCar = !!(rv.owned && rv.state !== 'idle' && rv.carId > 0);
+  if (!wantCar) { resetRepairVisual(b); return; }
+  if (!rp.car || rp.carId !== rv.carId) {
+    if (rp.car) rp.group.remove(rp.car);
+    const car = mkRepairCar(rv.carColor || '#f2c230'); car.rotation.y = Math.PI / 2; car.position.y = 0; rp.group.add(car); rp.car = car; rp.carId = rv.carId;
+  }
+  rp.group.position.y = Math.max(0, Math.min(1, rv.lift || 0)) * REPAIR_LIFT_Y;
+  const sp = rp.spark;
+  if (sp) {
+    const on = !!(rv.spark && rv.state === 'ready');
+    sp.visible = on;
+    if (on) { sp.rotation.y += dt * 15; sp.scale.setScalar(0.75 + Math.abs(Math.sin(t * 31)) * 0.55); }
+  }
+}
 W3D.updateCarwash = function (dt, t, ctx) {
   const b = W3D.buildings.carwash; if (!b || !b.portGate) return;
   const cw = W3D.carwashState; const info = ctx.carwash || { owned: false, open: false, canWash: false, interval: 999, washTime: 7, polish: false };
   const lane = b.carwashLane; const fx = b.washFx;
   cwSetGate(b.portGate, b.portGate.target, dt);
   cwSetGate(b.rearGate, b.rearGate.target, dt);
+  updateRepairVisual(dt, t, ctx);
   if (!info.owned) {
     if (cw.car) { b.interior.remove(cw.car.mesh); cw.car = null; }
     cw.state = 'idle'; b.portGate.target = 0; b.rearGate.target = 0; if (fx) fx.group.visible = false;
