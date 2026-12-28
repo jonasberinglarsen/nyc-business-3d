@@ -202,7 +202,7 @@ function checkMilestones() {
 function nextMilestone() { return DATA3D.MILESTONES.find((m) => !GAME.state.milestones[m.id]) || null; }
 
 /* ------------------------------ staff / faste pladser ----------------- */
-// Hver virksomhed har en fast, nummereret række pladser: nr. 1 = Rengøringsmedarbejder ($500), nr. 2 = $1.000, nr. 3 = $1.500 …
+// Hver virksomhed har en fast, nummereret række pladser efter virksomhedens egne roller: nr. 1 = $500, nr. 2 = $1.000, nr. 3 = $1.500 …
 // Fastarbejde: ingen opgave-, vagt- eller forfremmelses-knapper. Løn = 2 % af virksomhedens daglige indtjening pr. ansat, udbetalt ved midnat.
 function roleOf(def, roleId) { return def.roles.find((r) => r.id === roleId); }
 function rosterOf(bizId) {
@@ -247,7 +247,7 @@ function hireSlot(bizId, idx) {
   if (S.bank + 1e-6 < info.price) { sfx.deny(); toast(`<div class="toast-ico">💳</div><div><b>Ikke nok penge</b><span>Plads nr. ${idx + 1} (${info.role.name}) koster ${fmtMoney(info.price)} at ansætte – du mangler ${fmtMoney(info.price - S.bank)}.</span></div>`, 'red'); return false; }
   if (spendBlocked(info.price, true)) return false;
   S.bank -= info.price;
-  arr[idx] = { name: pickEmpName(bizId), effort: Math.round((0.86 + Math.random() * 0.2) * 100) / 100, hiredAt: S.totalMinutes };
+  arr[idx] = { name: pickEmpName(bizId), roleId: info.role.id, effort: Math.round((0.86 + Math.random() * 0.2) * 100) / 100, hiredAt: S.totalMinutes };
   syncHiredCounts();
   sfx.tone(520, 0.07, 'triangle', 0.035, 0, 760); sfx.tone(780, 0.12, 'triangle', 0.035, 0.07);
   toast(`<div class="toast-ico">🧑‍💼</div><div><b>${htmlEsc(arr[idx].name)} er ansat som ${info.role.name}</b><span>Betalt: ${fmtMoney(info.price)} · fast plads nr. ${idx + 1}. Løn: 2 % af dagens indtjening i ${def.name}, udbetalt ved midnat.</span></div>`, 'mint');
@@ -275,7 +275,7 @@ function checkStaffUnlock() {
 function staffUnlockReveal(reason) {
   if (GAME.phoneOpen) closePhone(false);
   const viaBiz = reason === 'carwash';
-  showModal(`<div class="badge">🎉 Nyt system låst op</div><h2>Medarbejdersystemet er åbent!</h2><p class="story">${viaBiz ? 'Du ejer nu <b>Bilvask</b> – og dermed' : `Du har fået <b>${fmtMoney(STAFF_UNLOCK_MONEY)}</b> – og nu`} er medarbejdersystemet låst op permanent. Åbn telefonen (<b>P</b>) og vælg <b>👥 Personale</b> for at ansætte faste medarbejdere i <b>alle</b> dine virksomheder.</p><ul class="how"><li><span>👥</span><div><b>Faste pladser i rækkefølge:</b> Plads nr. 1 er altid <b>Rengøringsmedarbejder til $500</b>, nr. 2 koster $1.000, nr. 3 koster $1.500 osv. Fastarbejde – kun <b>Ansæt</b> og <b>Fyr</b>.</div></li><li><span>💰</span><div><b>Løn:</b> Ingen timeløn. Hver ansat får <b>2 % af virksomhedens daglige indtjening</b> – pengene står som "skyldig løn" og udbetales automatisk ved midnat (eller når du bruger "Gem & skip natten").</div></li><li><span>📦</span><div><b>Supplies:</b> Under <b>📦 Lager</b> er der to faner: <b>📦 Supplies</b> (3 faste varer + bonusvarer) og <b>🏗️ Lageropgraderinger</b>. Bestil med den store knap – pengene trækkes straks.</div></li></ul><button class="cta" data-mact="close" type="button">Fedt – vis mig telefonen!</button>`);
+  showModal(`<div class="badge">🎉 Nyt system låst op</div><h2>Medarbejdersystemet er åbent!</h2><p class="story">${viaBiz ? 'Du ejer nu <b>Bilvask</b> – og dermed' : `Du har fået <b>${fmtMoney(STAFF_UNLOCK_MONEY)}</b> – og nu`} er medarbejdersystemet låst op permanent. Åbn telefonen (<b>P</b>) og vælg <b>👥 Personale</b> for at ansætte faste medarbejdere i <b>alle</b> dine virksomheder.</p><ul class="how"><li><span>👥</span><div><b>Faste pladser i rækkefølge:</b> Plads nr. 1 koster <b>$500</b>, nr. 2 <b>$1.000</b>, nr. 3 <b>$1.500</b> osv. Rækkefølgen følger virksomhedens egne roller (fx Bilvask: Bilvasker, Bilvasker, Indvendig rengøring, Kasse, Vedligeholdelse, Bilvaskechef). Fastarbejde – kun <b>Ansæt</b> og <b>Fyr</b>.</div></li><li><span>💰</span><div><b>Løn:</b> Ingen timeløn. Hver ansat får <b>2 % af virksomhedens daglige indtjening</b> – pengene står som "skyldig løn" og udbetales automatisk ved midnat (eller når du bruger "Gem & skip natten").</div></li><li><span>📦</span><div><b>Supplies:</b> Under <b>📦 Lager</b> er der to faner: <b>📦 Supplies</b> (3 faste varer + bonusvarer) og <b>🏗️ Lageropgraderinger</b>. Bestil med den store knap – pengene trækkes straks.</div></li></ul><button class="cta" data-mact="close" type="button">Fedt – vis mig telefonen!</button>`);
   sfx.unlock();
 }
 
@@ -868,7 +868,7 @@ const KIT_TRAY_START = 4;          // pladser låst op fra start (resten kan kø
 const KIT_TRAY_COST = 50;          // pris pr. ekstra glasplads
 const KIT_BLENDER_MAX = 2;         // 1 blender fra start – nr. 2 kan købes
 const KIT_BLENDER_COST = 500;      // pris for en ekstra blender
-const KIT_PORTIONS = 5;            // én omgang i blenderen giver 5 glas lemonade
+const KIT_PORTIONS = 4;            // én omgang i blenderen giver 4 glas lemonade
 const STAFF_UNLOCK_MONEY = DATA3D.EMPLOYEE_UNLOCK_MONEY || 1000;   // medarbejdersystemet låses op, når du har fået $1.000
 function kitEmptyTray() { return [null, null, null, null, null, null, null, null]; } // 8 pladser (KIT_TRAY_SLOTS) – bogstavelig, da freshState kaldes før konstanterne
 function kitBlenderDef() { return { state: 'idle', items: {}, portions: 0, pour: null }; }
@@ -1122,7 +1122,7 @@ function buyBlender() {
   if (S.bank + 1e-6 < KIT_BLENDER_COST) { sfx.deny(); toast(`<div class="toast-ico">💳</div><div><b>Ikke nok penge</b><span>En ekstra blender koster ${fmtMoney(KIT_BLENDER_COST)} – du mangler ${fmtMoney(KIT_BLENDER_COST - S.bank)}.</span></div>`, 'red'); return false; }
   if (spendBlocked(KIT_BLENDER_COST, true)) return false;
   S.bank -= KIT_BLENDER_COST; kit.blenders.push(kitBlenderDef()); sfx.purchase();
-  toast(`<div class="toast-ico">🧃</div><div><b>Ekstra blender købt!</b><span>Betalt: ${fmtMoney(KIT_BLENDER_COST)}. Den står på sidebordet til højre bag boden – nu kan du blende to omgange (fx med hver sin smag) på samme tid.</span></div>`, 'mint');
+  toast(`<div class="toast-ico">🧃</div><div><b>Ekstra blender købt!</b><span>Betalt: ${fmtMoney(KIT_BLENDER_COST)}. Den står på disken lige til højre for den første blender – nu kan du blende to omgange (fx med hver sin smag) på samme tid.</span></div>`, 'mint');
   HUD.dirty = true; kitChanged(true); if (GAME.phoneOpen) renderPhone(); return true;
 }
 function lemonadeUpgradesHTML() {
@@ -1135,7 +1135,7 @@ function lemonadeUpgradesHTML() {
       ${kit.traySlots >= KIT_TRAY_SLOTS ? '<div class="upg-done">✅ Alle 8 glaspladser er låst op!</div>' : `<button type="button" class="btn btn-buy upg-btn" data-kitbuy="tray" ${canT ? '' : 'disabled'}>🥤 Køb glasplads (+1) · ${fmtMoney(KIT_TRAY_COST)}</button>`}
     </div>
     <div class="upg-next">
-      <span>🧃 <b>Blendere:</b> ${kit.blenders.length} af ${KIT_BLENDER_MAX}${kit.blenders.length >= KIT_BLENDER_MAX ? '' : ` · en ekstra blender koster <b>${fmtMoney(KIT_BLENDER_COST)}</b> og stilles på sidebordet til højre bag boden`}</span>
+      <span>🧃 <b>Blendere:</b> ${kit.blenders.length} af ${KIT_BLENDER_MAX}${kit.blenders.length >= KIT_BLENDER_MAX ? '' : ` · en ekstra blender koster <b>${fmtMoney(KIT_BLENDER_COST)}</b> og spawner på disken lige til højre for den første`}</span>
       ${kit.blenders.length >= KIT_BLENDER_MAX ? '<div class="upg-done">✅ Du har to blendere – blende to omgange på samme tid!</div>' : `<button type="button" class="btn btn-gold upg-btn" data-kitbuy="blender" ${canB ? '' : 'disabled'}>🧃 Køb ekstra blender · ${fmtMoney(KIT_BLENDER_COST)}</button>`}
     </div>
   </div>`;
@@ -1291,9 +1291,11 @@ function loadSaved() {
       const rawRoster = p.roster && p.roster[def.id];
       const isNewRoster = Array.isArray(rawRoster) && rawRoster.some((e) => e && typeof e === 'object' && !('roleId' in e) && !('role' in e) && !('level' in e) && !('task' in e) && !('shift' in e));
       if (isNewRoster) {
-        for (let i = 0; i < def.slots.length && i < rawRoster.length; i++) {
-          const e = rawRoster[i]; if (!e || typeof e !== 'object') continue;
-          arr[i] = { name: String(e.name || 'Medarbejder').slice(0, 24), effort: clamp(num(e.effort, 0.95), 0.6, 1.3), hiredAt: num(e.hiredAt, 0) };
+        // gamle gemninger fra versionen med Rengøringsmedarbejder på plads 0 havde én plads mere – den første plads (rengøring) springes over
+        const offset = rawRoster.length === def.slots.length + 1 ? 1 : 0;
+        for (let i = 0; i < def.slots.length; i++) {
+          const e = rawRoster[i + offset]; if (!e || typeof e !== 'object') continue;
+          arr[i] = { name: String(e.name || 'Medarbejder').slice(0, 24), roleId: def.slots[i].roleId, effort: clamp(num(e.effort, 0.95), 0.6, 1.3), hiredAt: num(e.hiredAt, 0) };
         }
       } else if (Array.isArray(rawRoster) && rawRoster.length) {
         for (const rawE of rawRoster) {
@@ -1301,7 +1303,7 @@ function loadSaved() {
           const rid = rawE.roleId || rawE.role; let idx = -1;
           for (let i = 0; i < def.slots.length; i++) if (def.slots[i].roleId === rid && !arr[i]) { idx = i; break; }
           if (idx < 0) continue;
-          arr[idx] = { name: String(rawE.name || 'Medarbejder').slice(0, 24), effort: clamp(num(rawE.effort, 0.95), 0.6, 1.3), hiredAt: num(rawE.hiredAt, 0) };
+          arr[idx] = { name: String(rawE.name || 'Medarbejder').slice(0, 24), roleId: rid, effort: clamp(num(rawE.effort, 0.95), 0.6, 1.3), hiredAt: num(rawE.hiredAt, 0) };
         }
       } else if (p.staff && typeof p.staff === 'object') {
         for (const role of def.roles) {
@@ -1559,7 +1561,7 @@ function phoneStockHTML() {
   if (tab === 'upgrades') return html + stockUpgradesHTML(bizId, def, st);
   const cap = stockCapacityOf(bizId); const usedQty = stockTotalQty(bizId); const free = stockFree(bizId);
   if (def.perCar) html += `<div class="ph-card cw-info"><p style="margin:0">🚗 <b>Bilvask:</b> hver bil giver <b>${fmtMoney(Math.round(def.perCar.revenue * incomeBonus() * 100) / 100)}</b>, når den er vasket. De 3 faste varer bruges pr. bil – og bonusvarer (valgfrie) sælges også pr. bil og giver deres bonus med det samme.</p></div>`;
-  if (bizId === 'lemonade') html += `<div class="ph-card cw-info"><p style="margin:0">🍋 <b>Lemonadebod:</b> <b>hylden bag boden er dit lager</b> – 10 citroner, 6 vand og 8 glas pr. kasse (bonusvarer: 8 pr. kasse). Leveringsfyren sætter nye kasser direkte på hylden. Lav selv lemonaden bag boden: <b>højre klik</b> på en kasse på hylden åbner den direkte på hylden (venstre klik tager en vare ud), eller tag hele kassen med venstre klik. Læg 1 citron + 1 vand (+ bonusser) i en blender, blend → <b>5 portioner</b> lemonade, hæld op i glassene på bakken og sælg glasset med <b>E</b> til kunden. Bonusvarer i kanden gælder alle 5 glas. Under <b>🏗️ Lageropgraderinger</b> kan du købe flere glaspladser (${fmtMoney(KIT_TRAY_COST)} pr. stk.) og en ekstra blender (${fmtMoney(KIT_BLENDER_COST)}).</p></div>`;
+  if (bizId === 'lemonade') html += `<div class="ph-card cw-info"><p style="margin:0">🍋 <b>Lemonadebod:</b> <b>hylden bag boden er dit lager</b> – 10 citroner, 6 vand og 8 glas pr. kasse (bonusvarer: 8 pr. kasse). Leveringsfyren sætter nye kasser direkte på hylden. Lav selv lemonaden bag boden: <b>højre klik</b> på en kasse på hylden åbner den direkte på hylden (venstre klik tager en vare ud), eller tag hele kassen med venstre klik. Læg 1 citron + 1 vand (+ bonusser) i en blender, blend → <b>4 portioner</b> lemonade, hæld op i glassene på bakken og sælg glasset med <b>E</b> til kunden. Bonusvarer i kanden gælder alle 4 glas. Under <b>🏗️ Lageropgraderinger</b> kan du købe flere glaspladser (${fmtMoney(KIT_TRAY_COST)} pr. stk.) og en ekstra blender (${fmtMoney(KIT_BLENDER_COST)}).</p></div>`;
   html += `<div class="stock-line"><span>Kapacitet <b>${NF0.format(Math.round(usedQty))} / ${NF0.format(cap)}</b></span><span>Ledig plads <b>${NF0.format(Math.max(0, Math.floor(free)))}</b></span></div><div class="sr-bar big"><i style="width:${Math.min(100, usedQty / cap * 100).toFixed(1)}%"></i></div>`;
   html += `<div class="sect-title">Skal have · 3 faste varer</div>`;
   for (const it of def.requiredItems) html += stockItemRowHTML(bizId, def, st, it, true);
@@ -1782,10 +1784,10 @@ function showHelpModal() {
     <ul class="how">
       <li><span>🎮</span><div><b>Bevæg dig:</b> <b>WASD</b> for at gå, <b>Skift</b> for at løbe, <b>Mellemrum</b> for at hoppe, og brug <b>musen</b> til at kigge rundt. Klik i spillet for at låse musen igen, hvis du har trykket Esc.</div></li>
       <li><span>🚪</span><div><b>Interager med E:</b> Åbn og luk døre, køb virksomheder ved døren, betjen kassen/computeren/maskinen ved den gyldne ring, og tal med medarbejdere og kunder.</div></li>
-      <li><span>🍋</span><div><b>Lemonadeboden – lav din egen lemonade:</b> Hylden bag boden er dit <b>lager</b> (10 citroner, 6 vand og 8 glas pr. kasse; bonusvarer 8 pr. kasse). <b>Venstre museklik</b> bruges til alt fysisk: tag en kasse fra hylden → sæt den ned (på disken eller fortovet) → åbn den → tag en citron, en vandflaske eller et glas. <b>Højre klik</b> på en kasse på hylden åbner den direkte på hylden – så kan du tage varer ud med venstre klik uden at flytte kassen (højre klik igen lukker den). Sæt glasset på <b>bakken</b> ved blenderen (4 pladser fra start), læg <b>1 citron + 1 vand</b> (og gerne bonusvarer) i blenderen → <b>Blend</b> → <b>5 portioner</b> lemonade → <b>Hæld op i glas</b> (ét glas pr. klik). Bonusvarer i kanden gælder alle 5 glas. I telefonen under <b>📦 Lager → 🏗️ Lageropgraderinger</b> kan du købe flere glaspladser ($50 pr. stk., op til 8) og en <b>ekstra blender</b> til $500, som står på sidebordet til højre bag boden. Når et glas er fyldt, sælger du det med <b>E</b>, når en kunde står ved disken. Leveringsfyren bærer nye kasser fra lastbilen direkte op på hylden.<br>I dine andre virksomheder kan du stadig arbejde selv ved den gyldne ring med <b>E</b>.<br><b>Salgsbonus:</b> Hvert lemonade, du selv sælger, øger din indkomst med <b>+2 %</b> – for altid! Bonussen lægges sammen (10 salg = +20 %, 50 salg = +100 %) og gælder både salg, automatisk omsætning og manuelt arbejde i alle virksomheder.</div></li>
+      <li><span>🍋</span><div><b>Lemonadeboden – lav din egen lemonade:</b> Hylden bag boden er dit <b>lager</b> (10 citroner, 6 vand og 8 glas pr. kasse; bonusvarer 8 pr. kasse). <b>Venstre museklik</b> bruges til alt fysisk: tag en kasse fra hylden → sæt den ned (på disken eller fortovet) → åbn den → tag en citron, en vandflaske eller et glas. <b>Højre klik</b> på en kasse på hylden åbner den direkte på hylden – så kan du tage varer ud med venstre klik uden at flytte kassen (højre klik igen lukker den). Sæt glasset på <b>bakken</b> ved blenderen (4 pladser fra start), læg <b>1 citron + 1 vand</b> (og gerne bonusvarer) i blenderen → <b>Blend</b> → <b>4 portioner</b> lemonade → <b>Hæld op i glas</b> (ét glas pr. klik). Bonusvarer i kanden gælder alle 4 glas. I telefonen under <b>📦 Lager → 🏗️ Lageropgraderinger</b> kan du købe flere glaspladser ($50 pr. stk., op til 8) og en <b>ekstra blender</b> til $500, som spawner på disken ved siden af den første. Når et glas er fyldt, sælger du det med <b>E</b>, når en kunde står ved disken. Leveringsfyren bærer nye kasser fra lastbilen direkte op på hylden.<br>I dine andre virksomheder kan du stadig arbejde selv ved den gyldne ring med <b>E</b>.<br><b>Salgsbonus:</b> Hvert lemonade, du selv sælger, øger din indkomst med <b>+2 %</b> – for altid! Bonussen lægges sammen (10 salg = +20 %, 50 salg = +100 %) og gælder både salg, automatisk omsætning og manuelt arbejde i alle virksomheder.</div></li>
       <li><span>📱</span><div><b>Telefonen (P):</b> Køb nye virksomheder, administrer medarbejdere og lager, se milepæle og overblik.</div></li>
       <li><span>🚗</span><div><b>Bilvask (drive-in):</b> Biler kører selv ind gennem <b>porten</b> i facaden, vaskes i hallen og kører ud bagom. <b>Hver bil giver $120</b> – du skal ikke trykke på nogen knap. Der bruges 1 Bilshampoo, 2 Vand og 1 Glasrens pr. bil (alle $10/enhed). <b>Bonusvarer</b> (valgfrie, f.eks. Polermiddel +$24) sælges også pr. bil og giver deres bonus med det samme, så længe der er nok på lager. Flere bilvaskere gør bilen færdig hurtigere, og mere personale giver flere biler i timen.</div></li>
-      <li><span>👥</span><div><b>Medarbejdere (låses op, når du har fået $1.000):</b> Hver virksomhed har en fast række <b>nummererede pladser</b>: nr. 1 er altid <b>Rengøringsmedarbejder til $500</b>, nr. 2 koster $1.000, nr. 3 $1.500 osv. Der er kun to knapper: <b>Ansæt</b> og <b>Fyr</b> (gratis – pladsen kan genansættes til samme pris). Alle arbejder hele åbningstiden. <b>Løn:</b> Ingen timeløn – hver ansat får <b>2 % af virksomhedens daglige indtjening</b> (alt, hvad virksomheden tjener i dag, også bonusvarer). Beløbet vises som <b>"Skyldig løn"</b>, og du kan ikke bruge penge, så kontoen kommer under det. Lønnen udbetales automatisk ved midnat (eller når du bruger "Gem & skip natten"). Bilvask har en ekstra plads: indvendig rengøring.</div></li>
+      <li><span>👥</span><div><b>Medarbejdere (låses op, når du har fået $1.000):</b> Hver virksomhed har en fast række <b>nummererede pladser</b> efter virksomhedens egne roller: nr. 1 koster <b>$500</b>, nr. 2 $1.000, nr. 3 $1.500 osv. Der er kun to knapper: <b>Ansæt</b> og <b>Fyr</b> (gratis – pladsen kan genansættes til samme pris). Alle arbejder hele åbningstiden. <b>Løn:</b> Ingen timeløn – hver ansat får <b>2 % af virksomhedens daglige indtjening</b> (alt, hvad virksomheden tjener i dag, også bonusvarer). Beløbet vises som <b>"Skyldig løn"</b>, og du kan ikke bruge penge, så kontoen kommer under det. Lønnen udbetales automatisk ved midnat (eller når du bruger "Gem & skip natten").</div></li>
       <li><span>📦</span><div><b>Lager & indkøb:</b> Under <b>📦 Lager</b> er der to faner: <b>📦 Supplies</b> og <b>🏗️ Lageropgraderinger</b>. Hver virksomhed har <b>3 faste varer</b>, som driften kræver, plus <b>6 bonusvarer</b> (valgfrie), der sælges automatisk med virksomhedens salg og giver et fast bonusbeløb pr. solgt enhed. Vælg antal i det lille felt og tryk den store <b>Bestil</b>-knap – pengene trækkes straks, og lastbilen leverer efter ${DATA3D.STOCK_DELIVERY_MINUTES} spilminutter ved <b>LAGER</b>-området. Der er <b>ingen auto-genbestilling</b> – du bestiller selv. Grøn = god, gul = lavt lager, rød = næsten tom, grå = udsolgt. Ved lave faste varer vises en advarsel øverst til højre i 10 sekunder. Lageropgraderinger giver +25 % kapacitet pr. niveau (4 niveauer).</div></li>
       <li><span>🕗</span><div><b>Tid:</b> 1 spilledag = 20 min, 1 spiltime = 50 sek. Forretningerne har åbningstider og svingende efterspørgsel – natten er stille, men faste udgifter løber stadig. Ved midnat afregnes dagens løn.</div></li>
       <li><span>🌙</span><div><b>Valgfri "Gem & skip natten":</b> Når klokken bliver 20:00 og butikkerne lukker (til kl. 07:00), dukker en knap op nederst på skærmen: <b>🌙 Gem spillet & skip natten</b> (genvej <b>N</b>). Den er helt valgfri – du kan også bare lade tiden gå eller gøre noget andet om natten. Trykker du på den, gemmer spillet med det samme og regner natten igennem til næste morgen kl. 08:00 (løn, vareforbrug, faste udgifter og leverancer), så du vågner til en ny dag med åbne butikker.</div></li>

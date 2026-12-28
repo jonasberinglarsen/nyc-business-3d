@@ -80,13 +80,13 @@ Spillet gemmer automatisk i browserens `localStorage` (nøgle `nyc-biz-3d-v1`) �
   - 💡 **Højre klik på en kasse på hylden** åbner den **direkte på hylden**, uden at du skal flytte den: så tager du bare en vare ud ad gangen med **venstre klik**, mens kassen står på hylden (den delvist fyldte kasse af den type åbner sig). Højre klik igen lukker den. Praktisk når du bare skal bruge en citron eller et glas.
   3. **Glas på bakken:** Tag et glas fra en glaskasse og sæt det på **glasbakken** ved blenderen. Bakken har 8 pladser (2 rækker × 4), men **4 er låst op fra start** – resten kan købes (se nedenfor). Klik på et tomt glas for at tage det op igen.
   4. **Blenderen:** Læg **1 citron + 1 vand** i blenderen – og gerne **bonusvarer** oveni (højst 1 af hver; hver bonusvare giver en farve til lemonaden og lægger sit bonusbeløb til **hvert** af omgangens glas).
-  5. **Blend:** Klik på blenderen → kniven kører, kanden ryster i ca. 2 sek., og væsken skifter til lemonade (gul, tonet af bonusvarerne). **Én omgang giver 5 portioner = 5 glas.**
-  6. **Hæld op i glas:** Klik på blenderen → kanden vipper og hælder lemonade ned i det næste tomme glas på bakken. Gentag til kanden er tom (5 glas pr. omgang; knappen viser hvor mange portioner, der er tilbage).
+  5. **Blend:** Klik på blenderen → kniven kører, kanden ryster i ca. 2 sek., og væsken skifter til lemonade (gul, tonet af bonusvarerne). **Én omgang giver 4 portioner = 4 glas.**
+  6. **Hæld op i glas:** Klik på blenderen → kanden vipper og hælder lemonade ned i det næste tomme glas på bakken. Gentag til kanden er tom (4 glas pr. omgang; knappen viser hvor mange portioner, der er tilbage).
   7. **Sælg med E:** Når et glas er fyldt, og en kunde står ved disken, sælger du glasset med **E**: du får den manuelle lemonadepris + bonus fra de bonusvarer, der blev blendet i kanden, og salget tæller som altid med til din **+2 % salgsbonus**. Uden færdige glas kan du ikke sælge.
 - **🛒 Udstyr til boden (Telefonen → 📦 Lager → 🏗️ Lageropgraderinger, når Lemonadebod er valgt):**
   - 🥤 **Flere glaspladser:** **$50 pr. plads** – fra 4 op til 8 pladser på glasbakken.
-  - 🧃 **Ekstra blender:** **$500** – stilles på et lille sidebord til højre bag boden. Du kan nu blende to omgange på samme tid (fx med hver sin smag) og hælde op fra hver blender; begge blendere har hver deres indhold, portioner og nedtælling.
-- **Råvarer:** Når du blander, trækkes 1 citron + 1 vand (+ bonusser) fra lageret (én gang pr. omgang på 5 glas); når et glas sælges, forsvinder glasset. Alt andet (kasser, varer i hænderne, blenderne og glassene) tæller stadig som dit lager i telefonen.
+  - 🧃 **Ekstra blender:** **$500** – spawner på disken lige til højre for den første blender. Du kan nu blende to omgange på samme tid (fx med hver sin smag) og hælde op fra hver blender; begge blendere har hver deres indhold, portioner og nedtælling.
+- **Råvarer:** Når du blander, trækkes 1 citron + 1 vand (+ bonusser) fra lageret (én gang pr. omgang på 4 glas); når et glas sælges, forsvinder glasset. Alt andet (kasser, varer i hænderne, blenderne og glassene) tæller stadig som dit lager i telefonen.
 - **Gemning:** Kasser, blender-indhold, glas og købte udvidelser (glaspladser/ekstra blender) gemmes i din gemning. En kasse/genstand, du holder på, når spillet gemmes, lægges tilbage på lageret næste gang; et blend, der blev afbrudt, er klar til at hælde op.
 - **Ansatte og automatisk indtjening** (Salgsmedarbejder/Produktionsmedarbejder og passiv drift) kører uændret ved siden af – det fysiske håndværk er din egen måde at tjene de manuelle lemonadepenge på.
 - **🍋 Salgsbonus:** Hvert lemonade, du **selv sælger**, øger **al din indkomst permanent med +2 %** (lægges sammen: 50 salg = +100 % = 2×). Gælder salg, automatisk omsætning, bonusvarer og manuelt arbejde.
@@ -101,8 +101,8 @@ Spillet gemmer automatisk i browserens `localStorage` (nøgle `nyc-biz-3d-v1`) �
 
 Hver virksomhed har en **fast, nummereret række pladser**:
 
-- **Plads nr. 1 er altid Rengøringsmedarbejder til $500**, plads nr. 2 koster **$1.000**, nr. 3 **$1.500**, nr. 4 **$2.000** osv.
-- Rækkefølgen og lønnen for at ansætte følger rollerne i `data3d.js`. **Bilvask** har f.eks.: 1. Rengøringsmedarbejder ($500), 2.–3. Bilvasker ($1.000/$1.500), 4. Medarbejder til indvendig rengøring ($2.000), 5. Kassemedarbejder ($2.500), 6. Vedligeholdelsesmedarbejder ($3.000), 7. Bilvaskechef ($3.500).
+- **Plads nr. 1 koster $500**, plads nr. 2 **$1.000**, nr. 3 **$1.500**, nr. 4 **$2.000** osv. (ingen Rengøringsmedarbejder – pladserne er virksomhedens egne roller).
+- Rækkefølgen og prisen for at ansætte følger rollerne i `data3d.js`. **Bilvask** har f.eks.: 1.–2. Bilvasker ($500/$1.000), 3. Medarbejder til indvendig rengøring ($1.500), 4. Kassemedarbejder ($2.000), 5. Vedligeholdelsesmedarbejder ($2.500), 6. Bilvaskechef ($3.000). **Lemonadebod:** 1. Salgsmedarbejder ($500), 2. Produktionsmedarbejder ($1.000).
 - Der er kun to knapper pr. plads: **Ansæt** (fast pris) og **Fyr** (gratis – pladsen kan genansættes til samme pris).
 - **Fastarbejde:** Ingen opgaver, vagter eller forfremmelser – alle ansatte arbejder hele åbningstiden.
 
@@ -118,7 +118,7 @@ Hver virksomhed har en **fast, nummereret række pladser**:
 
 - **Bemanding (kapacitet):** Hver rolle har en vægt og et behov. Kapaciteten er summen af rollens vægt × min(sum af effektivitet / behov, 2). Flere og bedre medarbejdere øger omsætningen.
 - **Bilvask:** Flere bilvaskere gør hver bil færdig hurtigere, og mere bemanding giver flere biler i timen.
-- **Lemonadebod:** En Salgsmedarbejder betjener køen automatisk, en Produktionsmedarbejder laver lemonade bag boden, og Rengøringsmedarbejderen går rundt om boden og gør rent.
+- **Lemonadebod:** En Salgsmedarbejder betjener køen automatisk, og en Produktionsmedarbejder laver lemonade bag boden.
 - **3D:** Når virksomheden er ejet, medarbejdersystemet låst op og åbent, kan du møde dine navngivne medarbejdere fysisk i bygningen – de går rundt og arbejder/sidder/rydder op efter deres rolle.
 
 ---
@@ -201,7 +201,7 @@ Fire store faner: **🏢 Virksomheder**, **👥 Personale**, **📦 Lager**, **�
 ### Teknisk (til nysgerrige)
 
 - **Ingen moduler:** Alle scripts er klassiske `<script src>`-filer, så spillet virker offline ved dobbeltklik på `index.html`.
-- **Roller:** I `data3d.js` er hver rolle `R(id, navn, behov, gammel_løn, vægt, opgave, U(tøj…), chef?)`. `Rengøringsmedarbejder` tilføjes/flyttes altid til rolle nr. 1. `def.roles[i].share = vægt / sum(vægte)`, og `def.slots` er den faste pladsrække: `{ roleId, price: 500 × (nr.) }`.
+- **Roller:** I `data3d.js` er hver rolle `R(id, navn, behov, gammel_løn, vægt, opgave, U(tøj…), chef?)`. Der er ingen `Rengøringsmedarbejder` (en evt. `cleaner`-rolle filtreres væk) – pladserne følger virksomhedens egne roller i rækkefølge. `def.roles[i].share = vægt / sum(vægte)`, og `def.slots` er den faste pladsrække: `{ roleId, price: 500 × (nr.) }`.
 - **Varer:** `I(navn, indkøbspris, forbrug pr. aktiv time, kritisk?, { bonus, perCarQty, startQty, reorder, red })`. `def.requiredItems` = de 3 kritiske, `def.bonusItems` = de 6 med `bonus > 0`. `def.cogsRef` = vareforbrug for faste varer pr. aktiv time.
 - **Konstanter:** `SECONDS_PER_GAME_HOUR` (50), `START_MINUTES` (480), `START_BANK` (25), `OFFLINE_CAP_HOURS` (72), `EMPLOYEE_UNLOCK_BIZ` (`'carwash'`), `STOCK_DELIVERY_MINUTES` (45), `STOCK_UPGRADE_MAX` (4), `SLOT_BASE_PRICE` (500), `EMPLOYEE_PROFIT_SHARE` (0,02).
 - **Løn:** `S.todayRevenue[virksomhed]` opsummerer dagens bruttoindtjening. `owedWagesNow() = Σ fyldtePladser × 0,02 × todayRevenue`. `settleDailyWages()` kaldes ved midnat (både i `advanceClock`, `simulateOffline` og `skipNight`) og trækker `min(total, konto)`.

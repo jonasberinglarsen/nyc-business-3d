@@ -1705,7 +1705,8 @@ W3D.refreshKit = function () {
     K.shelf = [];
     v.shelf.forEach((c, i) => {
       const slot = st.shelfSlots[i]; if (!slot) return;
-      const m = makeKitCrate(c.itemId, c.units, { open: !!c.open }); m.group.position.set(slot.x, slot.y, slot.z); K.grp.add(m.group); K.shelf.push(m);
+      const m = makeKitCrate(c.itemId, c.units, { open: !!c.open }); m.group.position.set(slot.x, slot.y, slot.z); m.group.rotation.y = Math.PI; // etiketten vender ud mod spilleren, og låget åbner bagud (væk fra spilleren)
+      K.grp.add(m.group); K.shelf.push(m);
       if (c.open && !prevOpen.has(c.itemId)) { m.lidAngle = 0; m.openTarget = 1; m.lidGrp.rotation.x = 0; } // låget åbner sig animeret første gang
     });
   }
@@ -1764,7 +1765,7 @@ W3D.updateKit = function (dt, t) {
       const hasC = (it.i0 || 0) > 0, hasW = (it.i1 || 0) > 0;
       const bonusList = []; for (const id of ['i3', 'i4', 'i5', 'i6', 'i7', 'i8']) if ((it[id] || 0) > 0) bonusList.push(id);
       const mixed = b.state === 'ready' || b.state === 'blending';
-      let h = 0; if (b.state === 'blending' || (b.state === 'idle' && hasC && hasW)) h = 0.19; else if (b.state === 'ready') h = 0.03 + 0.15 * (Math.max(1, Math.min(5, b.portions == null ? 5 : b.portions)) / 5); else if (hasW) h = 0.14; else if (hasC) h = 0.045;
+      let h = 0; if (b.state === 'blending' || (b.state === 'idle' && hasC && hasW)) h = 0.19; else if (b.state === 'ready') h = 0.03 + 0.15 * (Math.max(1, Math.min(4, b.portions == null ? 4 : b.portions)) / 4); else if (hasW) h = 0.14; else if (hasC) h = 0.045;
       if (hasW && !hasC && !mixed) bl.liquidMat.color.set('#cfeeff'); else bl.liquidMat.color.set(kitLemonColor(bonusList));
       bl.liquid.visible = h > 0.01; if (h > 0.01) { bl.liquid.scale.y = h; bl.liquid.position.y = 0.035 + h / 2; }
       bl.pieces.visible = (b.state === 'idle' || b.state === 'blending') && bl.pieces.children.length > 0;

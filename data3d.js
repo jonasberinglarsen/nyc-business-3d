@@ -50,7 +50,7 @@
     {
       id: 'carwash', name: 'Bilvask', short: 'Bilvask', icon: '🚗', color: '#38bdf8',
       tag: 'Drive-in vaskehal med port', price: 2500, manualName: 'Vask bil', manualIcon: '🫧',
-      desc: 'En drive-in bilvask med garageport: bilerne kører selv ind, bliver vasket og kører ud igen. Du får $120 pr. bil – plus bonus fra bonusvarer som Polermiddel (+$24 pr. bil). Købet låser medarbejdersystemet op!',
+      desc: 'En drive-in bilvask med garageport: bilerne kører selv ind, bliver vasket og kører ud igen. Du får $120 pr. bil – plus bonus fra bonusvarer som Polermiddel (+$24 pr. bil).',
       revenue: 180, expenses: 110, varRate: 0.15,
       noManual: true, fixedCost: 30, stockCapBase: 150, baseCarsPerHour: 4.0,
       // Per-bil model: hver vasket bil giver $120. Faste varer pr. bil: 1 Bilshampoo, 2 Vand, 1 Glasrens (alle $10).
@@ -301,15 +301,8 @@
   const businesses = BIZ_RAW.map((raw, index) => {
     const def = Object.assign({}, raw);
     def.index = index;
-    // ---- roller: Rengøringsmedarbejder er ALTID rolle nr. 1 (fast rækkefølge) ----
-    if (!def.roles.some((r) => r.id === 'cleaner')) {
-      def.roles.unshift(R('cleaner', 'Rengøringsmedarbejder', 1, 14, 10, 'Gør lokalerne rene og ryddelige – fast plads.', U('#2f6f8f', '#1e293b', null, '#9adcff', 'clean')));
-    } else {
-      const ci = def.roles.findIndex((r) => r.id === 'cleaner');
-      const cr = def.roles.splice(ci, 1)[0];
-      if (cr.name !== 'Rengøringsmedarbejder' && cr.name !== 'Rengøringspersonale') cr.name = 'Rengøringsmedarbejder';
-      def.roles.unshift(cr);
-    }
+    // ---- roller: ingen Rengøringsmedarbejder – pladserne følger virksomhedens egne roller i den rækkefølge, de står i BIZ_RAW ----
+    def.roles = (def.roles || []).filter((r) => r.id !== 'cleaner');
     const sumRaw = def.demand.reduce((a, b) => a + b, 0);
     def.demandMean = sumRaw / 24;
     def.dNorm = def.demand.map((v) => v / def.demandMean);

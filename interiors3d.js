@@ -1529,34 +1529,29 @@ function buildLemonadeStand() {
     return { root, jug, lid, blade, liquid, liquidMat, pieces, stream, streamMat, localX: lx, localZ: lz, x: SX + lx, y: groundY + top, z: lz };
   }
   // Blender nr. 1 står på disken til venstre
-  const bl1 = makeBlenderModel(-1.0, 10.62); bl1.wrap = null; bl1.collider = null;
-  // Blender nr. 2 (kan købes for $500) står på et lille sidebord til højre for boden – skjult indtil den er købt
-  const bl2Wrap = new T.Group(); g.add(bl2Wrap);
-  bl2Wrap.add(box(0.66, 0.05, 0.54, wood, 1.94, top - 0.025, 10.72, true, true));
-  for (const lx2 of [-0.29, 0.29]) for (const lz2 of [-0.23, 0.23]) bl2Wrap.add(box(0.05, top - 0.05, 0.05, woodD, 1.94 + lx2, (top - 0.05) / 2, 10.72 + lz2, true, false));
-  bl2Wrap.add(box(0.6, 0.05, 0.03, woodD, 1.94, top - 0.09, 10.72 + 0.23)); bl2Wrap.add(box(0.6, 0.05, 0.03, woodD, 1.94, top - 0.09, 10.72 - 0.23));
-  const bl2 = makeBlenderModel(1.94, 10.72); bl2Wrap.add(bl2.root); bl2.wrap = bl2Wrap;
-  bl2.collider = addCollider(SX + 1.60, SX + 2.28, 10.44, 11.0, { tag: 'stand', off: true });
-  bl2Wrap.visible = false;
+  const bl1 = makeBlenderModel(-1.10, 10.60); bl1.wrap = null; bl1.collider = null;
+  // Blender nr. 2 (kan købes for $500) spawner på den samme disk, lige til højre for den første – skjult indtil den er købt
+  const bl2 = makeBlenderModel(-0.70, 10.60); bl2.wrap = null; bl2.collider = null;
+  bl2.root.visible = false;
 
   // ===== GLASBAKKE (8 fysiske pladser: 2 rækker × 4 – de første 4 er låst op fra start, resten kan købes) =====
-  const trayGrp = new T.Group(); trayGrp.position.set(-0.42, top, 10.68); g.add(trayGrp);
+  const trayGrp = new T.Group(); trayGrp.position.set(-0.09, top, 10.68); g.add(trayGrp);
   trayGrp.add(box(0.74, 0.024, 0.40, wood, 0, 0.012, 0, true, true));
   trayGrp.add(box(0.74, 0.035, 0.02, woodD, 0, 0.03, -0.19)); trayGrp.add(box(0.74, 0.035, 0.02, woodD, 0, 0.03, 0.19));
   for (const tx of [-0.36, 0.36]) trayGrp.add(box(0.02, 0.035, 0.40, woodD, tx, 0.03, 0));
   const traySpots = [];
-  for (const tz of [0.095, -0.095]) for (let c = 0; c < 4; c++) { const lx = -0.24 + c * 0.16; trayGrp.add(cyl(0.052, 0.052, 0.008, M('#e8d7a8', { roughness: 0.9 }), lx, 0.028, tz, 16, false)); traySpots.push({ x: SX - 0.42 + lx, y: groundY + top + 0.032, z: 10.68 + tz }); }
+  for (const tz of [0.095, -0.095]) for (let c = 0; c < 4; c++) { const lx = -0.24 + c * 0.16; trayGrp.add(cyl(0.052, 0.052, 0.008, M('#e8d7a8', { roughness: 0.9 }), lx, 0.028, tz, 16, false)); traySpots.push({ x: SX - 0.09 + lx, y: groundY + top + 0.032, z: 10.68 + tz }); }
 
   // ===== TRE FASTE KASSEPLADSER PÅ DISKEN (til kasser, der arbejdes ved) =====
-  const prepSlots = [0.24, 0.64, 1.04].map((lx) => ({ x: SX + lx, y: groundY + top + 0.012, z: 10.70 }));
+  const prepSlots = [0.48, 0.84, 1.20].map((lx) => ({ x: SX + lx, y: groundY + top + 0.012, z: 10.70 }));
 
   // servietter, pengeskrin og sugerør bagerst på disken
-  g.add(box(0.18, 0.11, 0.12, steel, -0.40, top + 0.055, 11.06)); g.add(box(0.15, 0.045, 0.09, white, -0.40, top + 0.135, 11.06));
+  g.add(box(0.18, 0.11, 0.12, steel, -0.92, top + 0.055, 11.03)); g.add(box(0.15, 0.045, 0.09, white, -0.92, top + 0.135, 11.03));
   const cash = new T.Group(); cash.add(box(0.34, 0.12, 0.22, M('#2a2f3a', { roughness: 0.5, metalness: 0.3 }), 0, 0.06, 0)); cash.add(box(0.30, 0.03, 0.18, M('#1f242c'), 0, 0.125, 0));
   for (let i = 0; i < 4; i++) cash.add(box(0.055, 0.02, 0.15, M(['#4ade80', '#38bdf8', '#ffd23f', '#ff6b8a'][i], { roughness: 0.7 }), -0.105 + i * 0.07, 0.15, 0));
-  onTop(cash, 0.64, 11.04, -0.08);
-  g.add(cyl(0.05, 0.042, 0.12, M('#d9dee6', { roughness: 0.4, metalness: 0.3 }), -1.24, top + 0.06, 10.98, 12));
-  for (let i = 0; i < 4; i++) { const st = cyl(0.008, 0.008, 0.22, M(['#e63946', '#38bdf8', '#4ade80', '#f59e0b'][i], { roughness: 0.6 }), -1.24 + (i - 1.5) * 0.014, top + 0.16, 10.98 + (i % 2) * 0.02, 6, false); st.rotation.z = (i - 1.5) * 0.12; g.add(st); }
+  onTop(cash, 0.86, 11.04, -0.08);
+  g.add(cyl(0.05, 0.042, 0.12, M('#d9dee6', { roughness: 0.4, metalness: 0.3 }), -1.29, top + 0.06, 10.98, 12));
+  for (let i = 0; i < 4; i++) { const st = cyl(0.008, 0.008, 0.22, M(['#e63946', '#38bdf8', '#4ade80', '#f59e0b'][i], { roughness: 0.6 }), -1.29 + (i - 1.5) * 0.014, top + 0.16, 10.98 + (i % 2) * 0.02, 6, false); st.rotation.z = (i - 1.5) * 0.12; g.add(st); }
 
   // ===== LAGERHYLDE BAG BODEN (hylden ER lageret: 3 niveauer × 8 pladser = 24 kasser) =====
   const shelfGrp = new T.Group(); g.add(shelfGrp);
