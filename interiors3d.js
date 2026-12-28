@@ -300,7 +300,7 @@ INT.carwash = function (b) {
   cab.add(box(0.54, 0.055, 1.07, M('#1f2937', { roughness: 0.6 }), 0, 1.22, 0));
   cab.add(box(0.06, 0.9, 1.07, M('#9ca3af', { roughness: 0.4, metalness: 0.6 }), -0.28, 0.66, 0));
   placeProp(b, cab, -5.82, 8.35, 0, 0.62, 1.1);
-  wallOnLeft(b, mkPoster('VÆRKSTED', '#7f1d1d', '#fff3dc', 0.95, 0.62, 'REPARATION · $100'), 8.2, 2.0);
+  wallOnLeft(b, mkPoster('VÆRKSTED', '#7f1d1d', '#fff3dc', 0.95, 0.62, 'REPARATION · $150'), 8.2, 2.0);
   wallOnBack(b, mkPoster('MOTOR', '#111827', '#ffd23f', 0.95, 0.55, 'OLIE · DÆK · BREMSER'), repairX, 2.95);
   // dækstakke i venstre hjørne
   const tireM = M('#15181d', { roughness: 0.9 }), hubM = M('#9ca3af', { metalness: 0.6, roughness: 0.35 });

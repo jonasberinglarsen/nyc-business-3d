@@ -61,7 +61,7 @@
         R('washer', 'Bilvasker', 2, 15, 32, 'Vasker og skyller bilerne i vaskehallen, når de kører ind gennem porten.', U('#1f6fa8', '#1e293b', 'cap', '#38bdf8', 'patrol', 'spray')),
         R('interior', 'Medarbejder til indvendig rengøring', 1, 13, 18, 'Støvsuger og rengør bilernes kabine indvendigt.', U('#256b8f', '#1e293b', 'cap', '#9adcff', 'clean')),
         R('cashier', 'Kassemedarbejder', 1, 14, 15, 'Tager imod betaling og hjælper kunder i receptionen.', U('#f1f5ff', '#1f2937', 'visor', '#38bdf8', 'counter')),
-        R('maintenance', 'Mekaniker', 1, 19, 15, 'Reparerer biler ved værkstedet (op til $100 pr. fiks) og holder port, maskiner og udstyr i gang.', U('#475569', '#1e293b', 'hardhat', '#f59e0b', 'spark')),
+        R('maintenance', 'Mekaniker', 1, 19, 15, 'Reparerer biler ved værkstedet (op til $150 pr. fiks) og holder port, maskiner og udstyr i gang.', U('#475569', '#1e293b', 'hardhat', '#f59e0b', 'spark')),
         R('manager', 'Bilvaskechef', 1, 34, 20, 'Står for den daglige drift, bemanding og kvalitet i bilvasken.', U('#0f3b5c', '#111827', 'hardhat', '#ffcf5c', 'manage'), true)
       ],
       items: [
