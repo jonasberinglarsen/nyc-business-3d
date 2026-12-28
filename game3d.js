@@ -18,7 +18,7 @@ const SUPPLIER_PRICE = 2000;           // indkøberen (supplier) koster $2.000 a
 const SUPPLIER_NAMES = ['Sam', 'Alex', 'Charlie', 'Robin', 'Kim', 'Jamie', 'Taylor', 'Casey', 'Milo', 'Nico'];
 
 /* ---- Bilvaskens reparationsstation (værksted): $150 pr. fiks, mange forskellige opgaver ---- */
-const CARWASH_PREMIUM_COST = 20000;  // Premium-opgradering af Bilvask (låses op når alle 6 medarbejdere er ansat)
+const CARWASH_PREMIUM_COST = 15000;  // Premium-opgradering af Bilvask (låses op når alle 6 medarbejdere er ansat)
 const REPAIR_PAY = 150;              // grundbeløb pr. repareret bil (ganges med salgsbonussen og Premium ×2)
 const REPAIR_RAISE_SEC = 1.1;        // sek. at løfte bilen op
 const REPAIR_LOWER_SEC = 1.1;        // sek. at sænke bilen ned
